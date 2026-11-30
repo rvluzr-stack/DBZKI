@@ -235,6 +235,22 @@
     const ally = exploreRun.pendingAlly;
     if (!ally) return;
 
+    const alreadyInParty = exploreRun.party.some(
+      m => !m.isLeader && m.templateId && m.templateId === ally.templateId
+    );
+    if (alreadyInParty) {
+      exploreRun.pendingAlly = null;
+      exploreRun.pendingAllySwapMode = false;
+      exploreRun.allyLastTestNote = "";
+      exploreRun.roomResolved = true;
+
+      const effectBox = document.getElementById("room-effect-box");
+      effectBox.className = "room-effect-box neutral";
+      effectBox.innerHTML = `<strong>Aliado já está na equipe:</strong> <strong>${ally.name}</strong> já faz parte da sua party e não pode ser duplicado.`;
+      updateNextRoomButtonState();
+      return;
+    }
+
     if (exploreRun.party.length >= MAX_PARTY_SIZE) {
       exploreRun.pendingAllySwapMode = true;
       renderAllyRoomInteraction();
@@ -260,6 +276,11 @@
     const newAlly = exploreRun.pendingAlly;
     const oldMember = exploreRun.party[memberIndex];
     if (!newAlly || !oldMember || oldMember.isLeader) return;
+
+    const duplicateElsewhere = exploreRun.party.some(
+      (m, idx) => idx !== memberIndex && !m.isLeader && m.templateId && m.templateId === newAlly.templateId
+    );
+    if (duplicateElsewhere) return;
 
     exploreRun.party[memberIndex] = newAlly;
     exploreRun.pendingAlly = null;

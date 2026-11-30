@@ -256,12 +256,20 @@
     const race = document.getElementById("char-race").value;
     const cfg = getRaceConfig(race);
     const levelBonus = (state.level - 1) * cfg.pointsPerLevel;
-    const spent = getSpentPoints();
+    const hadSpentPoints = getSpentPoints() > 0;
 
-    state.pointsLeft = Math.max(0, cfg.startPoints + levelBonus - spent);
+    state.stats = { ...BASE_MIN_STATS };
+    state.minStats = { ...BASE_MIN_STATS };
+    state.pointsLeft = cfg.startPoints + levelBonus;
     state.equippedTechniques = [];
     state.equippedTransformations = [];
     state.claimedMilestoneUnlocks = 0;
+
+    if (hadSpentPoints) {
+      setFeedback("Atributos resetados para os pontos disponíveis da nova raça.", "ok");
+    } else {
+      setFeedback("", "");
+    }
 
     ensureDefaultVisuals(race, false);
     renderVisualButtons();

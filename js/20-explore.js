@@ -212,19 +212,41 @@
     return rollCandidateByRarity(table, ENEMIES_DB, "enemyId", ENEMIES_DB.saibaman);
   }
 
+  function getPartyAllyTemplateIds() {
+    return new Set(
+      exploreRun.party
+        .filter(m => !m.isLeader && m.templateId)
+        .map(m => m.templateId)
+    );
+  }
+
+  function getAvailableStageAllyEntries(stage) {
+    const partyIds = getPartyAllyTemplateIds();
+    const table = (stage && stage.allyTable) || [{ allyId: "yamcha" }];
+    return table.filter(entry => {
+      const allyId = typeof entry === "string" ? entry : entry.allyId;
+      return Boolean(ALLIES_DB[allyId]) && !partyIds.has(allyId);
+    });
+  }
+
   function rollStageAlly(stage) {
+    const partyIds = getPartyAllyTemplateIds();
+    const availableEntries = getAvailableStageAllyEntries(stage);
+    if (!availableEntries.length) return null;
+
     const listName = stage.perchanceAllyList;
     try {
       const perchanceList = window[listName];
       if (perchanceList && perchanceList.selectOne) {
-        const pickedRaw = perchanceList.selectOne.toString();
-        const resolved = resolveAllyByKey(pickedRaw);
-        if (resolved) return resolved;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const pickedRaw = perchanceList.selectOne.toString();
+          const resolved = resolveAllyByKey(pickedRaw);
+          if (resolved && !partyIds.has(resolved.id)) return resolved;
+        }
       }
     } catch (e) {}
 
-    const table = stage.allyTable || [{ allyId: "yamcha" }];
-    return rollCandidateByRarity(table, ALLIES_DB, "allyId", ALLIES_DB.yamcha);
+    return rollCandidateByRarity(availableEntries, ALLIES_DB, "allyId", null);
   }
 
   function rollStageBoss(stage) {
@@ -259,22 +281,23 @@
     }
 
     const r = stage.rates;
-    const roll = Math.random() * 100;
-    let acc = 0;
+    const canRollAllies = getAvailableStageAllyEntries(stage).length > 0;
+    const pool = [
+      { type: "enemies", weight: r.enemies || 0 },
+      ...(canRollAllies ? [{ type: "allies", weight: r.allies || 0 }] : []),
+      { type: "items", weight: r.items || 0 },
+      { type: "mentors", weight: r.mentors || 0 },
+      { type: "checkpoints", weight: r.checkpoints || 0 }
+    ];
 
-    acc += r.enemies;
-    if (roll < acc) return "enemies";
+    const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = Math.random() * totalWeight;
 
-    acc += r.allies;
-    if (roll < acc) return "allies";
-
-    acc += r.items;
-    if (roll < acc) return "items";
-
-    acc += r.mentors;
-    if (roll < acc) return "mentors";
-
-    return "checkpoints";
+    for (const entry of pool) {
+      roll -= entry.weight;
+      if (roll < 0) return entry.type;
+    }
+    return pool[pool.length - 1].type;
   }
 
   function getRoomDescriptionPlaceholder(stage, roomNumber, eventType, extraData = {}) {
@@ -423,20 +446,30 @@
       startCombatEncounter(enemyParty);
     } else if (eventType === "allies") {
       const allyTemplate = rollStageAlly(stage);
-      const allyInstance = buildAllyInstance(allyTemplate.id, allyTemplate.baseLevel || 1);
+      if (!allyTemplate) {
+        exploreRun.roomResolved = true;
+        badgeEl.className = "room-badge ally";
+        badgeEl.textContent = "🤝 ENCONTRO DE ALIADO";
+        titleEl.textContent = "Área Tranquila";
+        narrativeEl.textContent = `[Local: ${stage.name} — Sala ${roomNumber}] Nenhum novo aliado disponível foi encontrado nesta área.`;
+        effectBox.className = "room-effect-box neutral";
+        effectBox.innerHTML = `Todos os aliados disponíveis desta fase já fazem parte da sua equipe. Você já pode seguir para a próxima sala.`;
+      } else {
+        const allyInstance = buildAllyInstance(allyTemplate.id, allyTemplate.baseLevel || 1);
 
-      exploreRun.pendingAlly = allyInstance;
-      exploreRun.pendingAllySwapMode = false;
-      exploreRun.roomResolved = false;
+        exploreRun.pendingAlly = allyInstance;
+        exploreRun.pendingAllySwapMode = false;
+        exploreRun.roomResolved = false;
 
-      badgeEl.className = "room-badge ally";
-      badgeEl.textContent = "🤝 ENCONTRO DE ALIADO";
-      titleEl.textContent = `Aliado Encontrado: ${allyInstance.name} (LV ${allyInstance.level})`;
-      narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
-        allyName: allyInstance.name
-      });
+        badgeEl.className = "room-badge ally";
+        badgeEl.textContent = "🤝 ENCONTRO DE ALIADO";
+        titleEl.textContent = `Aliado Encontrado: ${allyInstance.name} (LV ${allyInstance.level})`;
+        narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
+          allyName: allyInstance.name
+        });
 
-      renderAllyRoomInteraction();
+        renderAllyRoomInteraction();
+      }
     } else if (eventType === "boss") {
       const bossTemplate = rollStageBoss(stage);
       const bossInstance = buildBossInstance(bossTemplate.id, bossTemplate.baseLevel || 1);
