@@ -102,3 +102,22 @@ inimigos_vampa
 
 inimigos_elite_vampa
   Saibaman ^100
+
+aliados_red_ribbon
+  Yamcha ^100
+
+aliados_elite_red_ribbon
+  Yamcha ^100
+
+aliados_deserto
+  Yamcha ^100
+
+aliados_elite_deserto
+  Yamcha ^100
+
+aliados_vampa
+  Yamcha ^100
+
+aliados_elite_vampa
+  Yamcha ^100
+

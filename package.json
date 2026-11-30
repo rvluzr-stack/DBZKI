@@ -1,0 +1,16 @@
+{
+  "name": "chronicles-of-ki",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chronicles of Ki — RPG de texto em turnos estilo roguelike",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"const fs=require('fs'); if(!fs.existsSync('index.html')) process.exit(1); console.log('Build OK');\"",
+    "lint": "node -e \"const fs=require('fs'),cp=require('child_process');['server.js',...fs.readdirSync('js').filter(f=>f.endsWith('.js')).map(f=>'js/'+f)].forEach(f=>cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'})); console.log('Lint OK');\""
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

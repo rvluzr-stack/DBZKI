@@ -57,7 +57,10 @@
 
       let targetPickerHtml = "";
       if (isSelectingTarget) {
-        const memberBtns = exploreRun.party.filter(m => m.hp > 0).map((m, mIdx) => `
+        const memberBtns = exploreRun.party
+          .map((m, mIdx) => ({ m, mIdx }))
+          .filter(({ m }) => m.hp > 0)
+          .map(({ m, mIdx }) => `
           <button type="button" class="btn btn-primary btn-sm" onclick="useInventoryItemOnMember(${idx}, ${mIdx})">
             ${m.name} (HP ${m.hp}/${m.maxHp})
           </button>
@@ -112,7 +115,7 @@
         ? exploreRun.combat.activePartyIndex
         : -1;
 
-    grid.innerHTML = Array.from({ length: 4 }, (_, idx) => {
+    grid.innerHTML = Array.from({ length: MAX_PARTY_SIZE }, (_, idx) => {
       const m = exploreRun.party[idx];
       if (!m) {
         return `<div class="party-slot-card empty">Slot de Party #${idx + 1} Vazio</div>`;
@@ -123,12 +126,27 @@
       const stamPct = Math.max(0, Math.min(100, (m.stamina / m.maxStamina) * 100));
       const isTurn = idx === activeTurnIdx && m.hp > 0;
 
+      const lvBadgeHtml = m.isLeader
+        ? `<span class="pill">LV ${m.level}</span>`
+        : `
+          <div class="enemy-lv-controls">
+            <button type="button" class="enemy-lv-btn" ${m.level <= (m.minLevel || 1) ? "disabled" : ""} onclick="adjustPartyAllyLevelForTest('${m.id}', -1)">-1 LV</button>
+            <span class="pill">LV ${m.level}</span>
+            <button type="button" class="enemy-lv-btn" onclick="adjustPartyAllyLevelForTest('${m.id}', 1)">+1 LV</button>
+          </div>
+        `;
+
+      const statsLineHtml = m.baseStats
+        ? `<div class="party-stats-mini">BP ${m.baseStats.bp} • STAM ${m.baseStats.stamina} • KI ${m.baseStats.ki}</div>`
+        : "";
+
       return `
         <div class="party-slot-card ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}">
           <div class="party-slot-top">
             <strong>${m.name}${m.activeTransform && m.activeTransform !== "base" ? ` (${TRANSFORMATIONS_DB[m.activeTransform].name})` : ""}</strong>
-            <span class="pill">LV ${m.level}</span>
+            ${lvBadgeHtml}
           </div>
+          ${statsLineHtml}
 
           <div class="party-bar-row">
             <div class="party-bar-labels"><span>HP</span><span>${m.hp} / ${m.maxHp}</span></div>

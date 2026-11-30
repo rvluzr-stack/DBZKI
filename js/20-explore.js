@@ -99,6 +99,9 @@
     exploreRun.activeUseSlot = null;
     exploreRun.pendingItemId = null;
     exploreRun.pendingItemSwapMode = false;
+    exploreRun.pendingAlly = null;
+    exploreRun.pendingAllySwapMode = false;
+    exploreRun.allyLastTestNote = "";
     exploreRun.currentMentorId = null;
     exploreRun.mentorReplaceTarget = null;
     exploreRun.mentorLastMessage = "";
@@ -216,6 +219,30 @@
     return ENEMIES_DB.saibaman;
   }
 
+  function rollStageAlly(stage, isElite = false) {
+    const listName = isElite ? stage.perchanceEliteAllyList : stage.perchanceAllyList;
+    try {
+      const perchanceList = window[listName];
+      if (perchanceList && perchanceList.selectOne) {
+        const pickedRaw = perchanceList.selectOne.toString();
+        const resolved = resolveAllyByKey(pickedRaw);
+        if (resolved) return resolved;
+      }
+    } catch (e) {}
+
+    const table = (isElite ? stage.eliteAllyTable : stage.allyTable) || [{ allyId: "yamcha", weight: 100 }];
+    const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = Math.random() * totalWeight;
+
+    for (const entry of table) {
+      roll -= entry.weight;
+      if (roll <= 0) {
+        return ALLIES_DB[entry.allyId] || ALLIES_DB.yamcha;
+      }
+    }
+    return ALLIES_DB.yamcha;
+  }
+
   function rollRoomEventType(stage, roomNumber) {
     if (stage.bossRooms && stage.bossRooms.includes(roomNumber)) {
       return "boss";
@@ -263,6 +290,9 @@
       }
       return `[Local: ${stage.name} — Sala ${roomNumber}] Um ${extraData.enemyName || "inimigo"} bloqueia sua passagem e assume postura de ataque!`;
     }
+    if (eventType === "allies" || eventType === "eliteAllies") {
+      return `[Local: ${stage.name} — Sala ${roomNumber}] Você encontra ${extraData.allyName || "um guerreiro aliado"} observando a área. Ele se dispõe a lutar ao seu lado se houver espaço na equipe.`;
+    }
     if (eventType === "boss") {
       return `[Local: ${stage.name} — Sala ${roomNumber}] Uma pressão esmagadora toma conta da sala. O Chefe (LV ${stage.bossLevel}) aguarda neste ponto!`;
     }
@@ -302,6 +332,9 @@
     exploreRun.activeUseSlot = null;
     exploreRun.pendingItemId = null;
     exploreRun.pendingItemSwapMode = false;
+    exploreRun.pendingAlly = null;
+    exploreRun.pendingAllySwapMode = false;
+    exploreRun.allyLastTestNote = "";
     exploreRun.currentMentorId = null;
     exploreRun.mentorReplaceTarget = null;
     exploreRun.mentorLastMessage = "";
@@ -387,6 +420,23 @@
       });
 
       startCombatEncounter(enemyParty);
+    } else if (eventType === "allies" || eventType === "eliteAllies") {
+      const isElite = eventType === "eliteAllies";
+      const allyTemplate = rollStageAlly(stage, isElite);
+      const allyInstance = buildAllyInstance(allyTemplate.id, allyTemplate.baseLevel || 1, isElite);
+
+      exploreRun.pendingAlly = allyInstance;
+      exploreRun.pendingAllySwapMode = false;
+      exploreRun.roomResolved = false;
+
+      badgeEl.className = "room-badge ally";
+      badgeEl.textContent = isElite ? "🌟 ALIADO DE ELITE" : "🤝 ENCONTRO DE ALIADO";
+      titleEl.textContent = `Aliado Encontrado: ${allyInstance.name} (LV ${allyInstance.level})`;
+      narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
+        allyName: allyInstance.name
+      });
+
+      renderAllyRoomInteraction();
     } else if (eventType === "boss") {
       exploreRun.roomResolved = true;
       badgeEl.className = "room-badge boss";
@@ -397,15 +447,9 @@
       effectBox.innerHTML = `<strong>Sala de Chefe Obrigatória:</strong> Os chefes oficiais da fase (LV ${stage.bossLevel}) serão conectados aqui na próxima etapa.`;
     } else {
       exploreRun.roomResolved = true;
-      const eventLabels = {
-        allies: { badge: "🤝 ENCONTRO DE ALIADOS", title: "Guerreiro Aliado" },
-        eliteAllies: { badge: "🌟 ALIADO DE ELITE", title: "Guerreiro de Elite" }
-      };
-      const info = eventLabels[eventType] || { badge: "EVENTO", title: "Sala" };
-
       badgeEl.className = "room-badge wip";
-      badgeEl.textContent = info.badge;
-      titleEl.textContent = info.title;
+      badgeEl.textContent = "EVENTO";
+      titleEl.textContent = "Sala";
       narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType);
       effectBox.className = "room-effect-box neutral";
       effectBox.innerHTML = `<strong>Sala ainda não construída:</strong> Esta sala será implementada nas próximas etapas. Clique abaixo para avançar e continuar testando a exploração.`;

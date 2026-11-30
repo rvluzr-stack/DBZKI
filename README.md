@@ -23,6 +23,7 @@ src/js/21-combat.js     motor de combate por turnos + renderCombatRoom
 src/js/22-room-item.js  interação da sala de itens
 src/js/23-room-mentor.js interação da sala de mestres (aprender técnicas/transformações)
 src/js/24-inventory.js  inventário universal (3 slots) + HUD da party
+src/js/25-room-ally.js  interação da sala de aliados (recrutamento, troca e teste de nível)
 src/js/30-creation.js   criação de personagem (stats, retrato, preview, level up teste)
 src/js/31-loadout.js    loadout (confirmCharacter, renderLoadoutScreen, slots, milestone)
 src/js/90-boot.js       inicialização (populateSelects, estado inicial, checkSavedButton)
@@ -36,7 +37,7 @@ quando era um único `<script>`. Não mude a ordem sem checar dependências:
 
 1. `00-config` → 2. `10-data-world` → 3. `11-data-skills` → 4. `20-explore` →
 5. `21-combat` → 6. `22-room-item` → 7. `23-room-mentor` → 8. `24-inventory` →
-9. `30-creation` → 10. `31-loadout` → 11. `90-boot`
+9. `25-room-ally` → 10. `30-creation` → 11. `31-loadout` → 12. `90-boot`
 
 `calculateDerivedStats` (30-creation) é usada por `buildEnemyInstance` (10-data-world)
 só em runtime, então a ordem atual funciona. Se mover funções, mantenha chamadas

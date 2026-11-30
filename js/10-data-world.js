@@ -155,6 +155,83 @@
     return rawParty;
   }
 
+  // Catálogo base de aliados recrutáveis
+  const ALLIES_DB = {
+    yamcha: {
+      id: "yamcha",
+      name: "Yamcha",
+      race: "Terráqueo / Humano",
+      baseLevel: 1,
+      baseStats: { bp: 11, stamina: 10, ki: 15 },
+      techniques: ["kamehameha"],
+      transformations: []
+    }
+  };
+
+  function resolveAllyByKey(rawKey) {
+    if (!rawKey) return null;
+    const clean = String(rawKey).trim();
+    if (ALLIES_DB[clean]) return ALLIES_DB[clean];
+    const lower = clean.toLowerCase();
+    return Object.values(ALLIES_DB).find(a => a.name.toLowerCase() === lower) || null;
+  }
+
+  // Cria uma instância de aliado escalando automaticamente com pontos aleatórios por nível
+  function buildAllyInstance(allyId, level = 1, isElite = false) {
+    const template = ALLIES_DB[allyId] || ALLIES_DB.yamcha;
+    const raceCfg = NPC_RACE_CONFIG[template.race] || RACE_CONFIG[template.race] || { pointsPerLevel: 1 };
+    const ptsPerLv = raceCfg.pointsPerLevel || 1;
+
+    const minLv = template.baseLevel || 1;
+    const targetLv = Math.max(minLv, level);
+    const extraLevels = Math.max(0, targetLv - minLv);
+
+    const stats = { ...template.baseStats };
+    const levelAllocations = [];
+    const keys = ["bp", "stamina", "ki"];
+
+    for (let lv = 0; lv < extraLevels; lv++) {
+      const gainedThisLv = [];
+      for (let p = 0; p < ptsPerLv; p++) {
+        const chosenStat = keys[Math.floor(Math.random() * keys.length)];
+        stats[chosenStat] += 1;
+        gainedThisLv.push(chosenStat);
+      }
+      levelAllocations.push(gainedThisLv);
+    }
+
+    const derived = calculateDerivedStats(stats, "base", template.techniques);
+    const displayName = isElite ? `${template.name} de Elite` : template.name;
+
+    return {
+      id: `ally_${template.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      templateId: template.id,
+      isLeader: false,
+      isAllyNpc: true,
+      isElite,
+      baseName: displayName,
+      name: displayName,
+      race: template.race,
+      minLevel: minLv,
+      level: targetLv,
+      minBaseStats: { ...template.baseStats },
+      baseStats: stats,
+      bp: stats.bp,
+      levelAllocations,
+      activeTransform: "base",
+      oozaruBlocked: false,
+      techniques: [...template.techniques],
+      transformations: [...(template.transformations || [])],
+      hp: Math.round(derived.hp),
+      maxHp: Math.round(derived.hp),
+      ki: Math.round(derived.kiBar),
+      maxKi: Math.round(derived.kiBar),
+      stamina: Math.round(derived.staminaBar),
+      maxStamina: Math.round(derived.staminaBar),
+      stunTurns: 0
+    };
+  }
+
   const EXPLORE_STAGES = [
     {
       id: "red_ribbon_ruins",
@@ -174,6 +251,10 @@
       enemyTable: [{ enemyId: "saibaman", weight: 100 }],
       perchanceEliteEnemyList: "inimigos_elite_red_ribbon",
       eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceAllyList: "aliados_red_ribbon",
+      allyTable: [{ allyId: "yamcha", weight: 100 }],
+      perchanceEliteAllyList: "aliados_elite_red_ribbon",
+      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
       rates: {
         enemies: 25,
         eliteEnemies: 5,
@@ -202,6 +283,10 @@
       enemyTable: [{ enemyId: "saibaman", weight: 100 }],
       perchanceEliteEnemyList: "inimigos_elite_deserto",
       eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceAllyList: "aliados_deserto",
+      allyTable: [{ allyId: "yamcha", weight: 100 }],
+      perchanceEliteAllyList: "aliados_elite_deserto",
+      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
       rates: {
         enemies: 26,
         eliteEnemies: 14,
@@ -230,6 +315,10 @@
       enemyTable: [{ enemyId: "saibaman", weight: 100 }],
       perchanceEliteEnemyList: "inimigos_elite_vampa",
       eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceAllyList: "aliados_vampa",
+      allyTable: [{ allyId: "yamcha", weight: 100 }],
+      perchanceEliteAllyList: "aliados_elite_vampa",
+      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
       rates: {
         enemies: 22,
         eliteEnemies: 25,
@@ -254,6 +343,9 @@
     currentEventType: null,
     pendingItemId: null,           // Item sorteado aguardando aceitar/recusar
     pendingItemSwapMode: false,    // True quando o inventário (3/3) está cheio
+    pendingAlly: null,             // Aliado sorteado aguardando recrutar/recusar
+    pendingAllySwapMode: false,    // True quando a party (4/4) está cheia
+    allyLastTestNote: "",          // Feedback de teste de nível do aliado
     currentMentorId: null,         // Mestre sorteado na sala atual
     mentorReplaceTarget: null,     // { kind: "tech"|"trans", skillId: "..." }
     mentorLastMessage: "",
