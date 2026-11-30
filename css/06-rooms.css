@@ -1,0 +1,262 @@
+  /* INVENTÁRIO UNIVERSAL (3 SLOTS) */
+  .run-inventory-bar {
+    margin-bottom: 16px;
+  }
+
+  .run-inventory-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .run-inventory-header h4 {
+    margin: 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+  }
+
+  .inventory-feedback {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ok);
+  }
+
+  .inventory-hud-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  @media (max-width: 760px) {
+    .inventory-hud-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .inv-slot-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .inv-slot-card.filled {
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .inv-slot-card.empty {
+    border-style: dashed;
+    align-items: center;
+    justify-content: center;
+    min-height: 84px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .inv-slot-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .inv-slot-top strong {
+    font-size: 13px;
+    color: var(--accent-2);
+  }
+
+  .inv-slot-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .inv-target-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  .inv-target-label {
+    width: 100%;
+    font-size: 11px;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* SALA DE ITENS */
+  .room-badge.item {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent-2);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+  }
+
+  .item-drop-card {
+    background: rgba(11, 15, 23, 0.65);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .item-drop-card strong {
+    display: block;
+    font-size: 15px;
+    color: var(--accent-2);
+    margin-bottom: 4px;
+  }
+
+  .item-drop-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .item-choice-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .item-swap-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* SALA DE MESTRES */
+  .room-badge.mentor {
+    background: rgba(192, 132, 252, 0.16);
+    color: var(--purple);
+    border: 1px solid rgba(192, 132, 252, 0.45);
+  }
+
+  .mentor-header-card {
+    background: rgba(11, 15, 23, 0.65);
+    border: 1px solid rgba(192, 132, 252, 0.35);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .mentor-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+
+  .mentor-header-top strong {
+    font-size: 16px;
+    color: var(--purple);
+  }
+
+  .mentor-header-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .mentor-offers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .mentor-offer-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mentor-offer-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .mentor-offer-top strong {
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .mentor-offer-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .mentor-replace-box {
+    margin-top: 6px;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .mentor-replace-box small {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .mentor-feedback-banner {
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ok);
+  }
+
+  /* CONTROLE DE TESTE DE NÍVEL DO INIMIGO */
+  .enemy-lv-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .enemy-lv-btn {
+    background: var(--panel-2);
+    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.14s ease;
+  }
+
+  .enemy-lv-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: rgba(245, 158, 11, 0.14);
+  }
+
+  .enemy-lv-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }

@@ -1,0 +1,252 @@
+  /* COMBATE POR TURNOS */
+  .combat-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .combat-turn-pill {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .enemies-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .enemy-card {
+    background: var(--panel);
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    border-radius: 10px;
+    padding: 11px 12px;
+  }
+
+  .enemy-card.defeated {
+    opacity: 0.45;
+    border-style: dashed;
+  }
+
+  .enemy-card.sealed {
+    border-color: var(--purple);
+    background: rgba(192, 132, 252, 0.08);
+  }
+
+  .enemy-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .enemy-card-top strong {
+    font-size: 15px;
+    color: var(--danger);
+  }
+
+  .enemy-stats-mini {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .enemy-status-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+
+  .combat-controls-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .combat-controls-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .combat-action-group {
+    margin-bottom: 10px;
+  }
+
+  .combat-action-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .combat-group-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+
+  .combat-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .target-select-banner {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 9px;
+    padding: 10px;
+  }
+
+  .target-select-banner p {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--accent-2);
+    font-weight: 600;
+  }
+
+  .combat-log-box {
+    background: #090d14;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    max-height: 185px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .combat-log-entry {
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(38, 51, 73, 0.45);
+  }
+
+  .combat-log-entry:last-child {
+    border-bottom: 0;
+  }
+
+  .btn {
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-sm {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #111827;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--accent-2);
+  }
+
+  .btn-danger {
+    background: rgba(248, 113, 113, 0.18);
+    color: var(--danger);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.28);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .full-width {
+    width: 100%;
+  }
+
+  .feedback {
+    min-height: 18px;
+    margin: 8px 0 0;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .feedback.err {
+    color: var(--danger);
+  }
+
+  .feedback.ok {
+    color: var(--ok);
+  }
+
+  .ready-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .ready-stat-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .ready-stat-box span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .ready-stat-box strong {
+    font-size: 18px;
+    color: var(--accent);
+  }

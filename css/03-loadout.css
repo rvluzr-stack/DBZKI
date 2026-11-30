@@ -1,0 +1,303 @@
+  /* ABA DE SLOTS E RESUMO */
+  .summary-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .sum-title {
+    margin: 8px 0 0 !important;
+    font-size: 22px !important;
+  }
+
+  .summary-bio {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .summary-section {
+    margin-top: 16px;
+  }
+
+  .summary-section h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+  }
+
+  .summary-derived-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .summary-derived-header h4 {
+    margin: 0;
+  }
+
+  .points-inline-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .mini-select {
+    width: auto;
+    max-width: 210px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  .passives-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .passive-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(192, 132, 252, 0.14);
+    border: 1px solid rgba(192, 132, 252, 0.35);
+    color: var(--purple);
+  }
+
+  .visual-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .visual-summary-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+  }
+
+  .visual-summary-item span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .visual-summary-item strong {
+    display: block;
+    font-size: 13px;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  .oozaru-banner {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .oozaru-banner.locked {
+    background: rgba(248, 113, 113, 0.12);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    color: var(--danger);
+  }
+
+  .oozaru-banner.unlocked {
+    background: rgba(74, 222, 128, 0.1);
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    color: var(--ok);
+  }
+
+  .milestone-box {
+    margin-bottom: 14px;
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+
+  .milestone-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .milestone-title strong {
+    font-size: 14px;
+    color: var(--accent);
+  }
+
+  .milestone-box p {
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  .milestone-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .milestone-controls.single-col {
+    grid-template-columns: 1fr;
+  }
+
+  .milestone-controls label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .milestone-controls select {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .slots-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .slots-header h3 {
+    margin: 0;
+  }
+
+  .slot-counter {
+    background: var(--panel-2);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .slots-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .slot-card {
+    background: var(--panel-2);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .slot-card.filled {
+    border-style: solid;
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .slot-card.passive-filled {
+    border-style: solid;
+    border-color: rgba(192, 132, 252, 0.5);
+  }
+
+  .slot-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .slot-card-top strong {
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .slot-select {
+    max-width: 245px;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .slot-desc-box {
+    background: rgba(11, 15, 23, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .slot-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .skill-tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .skill-tag.ki {
+    color: var(--accent-2);
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+
+  .skill-tag.dmg {
+    color: var(--accent);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  .skill-tag.passive {
+    color: var(--purple);
+    border-color: rgba(192, 132, 252, 0.35);
+  }
+
+  .skill-tag.safe {
+    color: var(--ok);
+    border-color: rgba(74, 222, 128, 0.35);
+  }
+
+  .human-no-transform {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .loadout-actions {
+    margin-top: 16px;
+  }
