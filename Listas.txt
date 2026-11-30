@@ -1,0 +1,104 @@
+racas
+  Saiyajin
+  Meio-Saiyajin
+  Terráqueo / Humano
+  Namekuseijin
+  Arcosiano
+
+aura_cor
+  Dourada intensa
+  Azul elétrica
+  Branca pura
+  Roxa sombria
+  Vermelha flamejante
+  Verde esmeralda
+
+fases
+  Ruínas da Red Ribbon
+    dificuldade = Fácil
+    salas = 10
+    nivel_chefe = 5
+    descricao = Antigas instalações abandonadas da Red Ribbon, ainda protegidas por patrulhas remanescentes e sistemas de segurança.
+  O Vasto Deserto da Terra
+    dificuldade = Médio
+    salas = 15
+    nivel_chefe = 6
+    descricao = Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças de elite disputam território.
+  Exploração do Planeta Vampa
+    dificuldade = Difícil
+    salas = 20
+    nivel_chefe = 8
+    descricao = Planeta inóspito repleto de criaturas brutais e adversários de elite, com pouquíssimos pontos seguros para descanso.
+
+tipos_sala
+  Encontro de Inimigos
+  Encontro de Inimigos de Elite
+  Encontro de Aliados
+  Encontro de Aliados de Elite
+  Aparição de Itens
+  Encontro de Mestres
+  Sala de Checkpoint
+  Sala de Chefe
+
+eventos_red_ribbon
+  Encontro de Inimigos ^25
+  Encontro de Inimigos de Elite ^5
+  Encontro de Aliados ^20
+  Encontro de Aliados de Elite ^5
+  Aparição de Itens ^20
+  Encontro de Mestres ^10
+  Sala de Checkpoint ^15
+
+eventos_deserto
+  Encontro de Inimigos ^26
+  Encontro de Inimigos de Elite ^14
+  Encontro de Aliados ^15
+  Encontro de Aliados de Elite ^5
+  Aparição de Itens ^18
+  Encontro de Mestres ^10
+  Sala de Checkpoint ^12
+
+eventos_vampa
+  Encontro de Inimigos ^22
+  Encontro de Inimigos de Elite ^25
+  Encontro de Aliados ^5
+  Encontro de Aliados de Elite ^15
+  Aparição de Itens ^15
+  Encontro de Mestres ^8
+  Sala de Checkpoint ^10
+
+itens_red_ribbon
+  Senzu Bean ^100
+
+itens_deserto
+  Senzu Bean ^100
+
+itens_vampa
+  Senzu Bean ^100
+
+mestres_red_ribbon
+  Mestre Kame ^100
+
+mestres_deserto
+  Mestre Kame ^100
+
+mestres_vampa
+  Mestre Kame ^100
+
+inimigos_red_ribbon
+  Saibaman ^100
+
+inimigos_elite_red_ribbon
+  Saibaman ^100
+
+inimigos_deserto
+  Saibaman ^100
+
+inimigos_elite_deserto
+  Saibaman ^100
+
+inimigos_vampa
+  Saibaman ^100
+
+inimigos_elite_vampa
+  Saibaman ^100
