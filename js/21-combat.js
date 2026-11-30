@@ -189,6 +189,9 @@
       const livingTargets = exploreRun.party.filter(m => m.hp > 0);
       if (!livingTargets.length) break;
 
+      // Verifica se o inimigo/chefe pode ativar alguma transformação equipada (ex.: Oozaru sob Lua Artificial)
+      tryActivateEnemyTransformation(enemy, combat);
+
       const enemyDerived = getCombatantDerived(enemy);
       const usableTechs = (enemy.techniques || [])
         .map(id => TECHNIQUES_DB[id])
@@ -238,11 +241,74 @@
         addCombatLog(`⚡ <strong>${enemy.name}</strong> usou <strong>${chosenTech.name}</strong> em <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong>!`);
       }
 
+      applyEndOfTurnEffectsForEnemy(enemy);
       if (checkCombatEndConditions()) return;
     }
 
     combat.round += 1;
     advanceToNextValidPlayerTurn(0);
+  }
+
+  function tryActivateEnemyTransformation(enemy, combat) {
+    if (!enemy || enemy.hp <= 0 || !(enemy.transformations || []).length) return;
+    const currentTf = enemy.activeTransform || "base";
+
+    for (const tfId of enemy.transformations) {
+      const tf = TRANSFORMATIONS_DB[tfId];
+      if (!tf || tf.id === currentTf) continue;
+      if (tf.requiresTail && enemy.oozaruBlocked) continue;
+      if (tf.id === "oozaru" && !combat.artificialMoon) continue;
+      if (tf.requiresForm && currentTf !== tf.requiresForm) continue;
+      if (tf.drainsKi && enemy.ki <= 0) continue;
+
+      const oldDerived = getCombatantDerived(enemy);
+      enemy.activeTransform = tf.id;
+      const newDerived = getCombatantDerived(enemy);
+
+      const ratio = newDerived.multiplier / oldDerived.multiplier;
+      enemy.maxHp = Math.round(newDerived.hp);
+      enemy.maxKi = Math.round(newDerived.kiBar);
+      enemy.maxStamina = Math.round(newDerived.staminaBar);
+
+      enemy.hp = Math.min(enemy.maxHp, Math.max(1, Math.round(enemy.hp * ratio)));
+      enemy.ki = Math.min(enemy.maxKi, Math.round(enemy.ki * ratio));
+      enemy.stamina = Math.min(enemy.maxStamina, Math.round(enemy.stamina * ratio));
+
+      if (tf.id === "oozaru") {
+        addCombatLog(`🌕🔥 <strong>${enemy.name}</strong> olhou para a Lua Artificial e se transformou em <strong>${tf.name} (${tf.totalMultiplier}x)</strong>!`);
+      } else {
+        addCombatLog(`🔥 <strong>${enemy.name}</strong> transformou-se em <strong>${tf.name} (${tf.totalMultiplier}x)</strong>!`);
+      }
+      return;
+    }
+  }
+
+  function applyEndOfTurnEffectsForEnemy(enemy) {
+    if (!enemy || enemy.hp <= 0) return;
+    const derived = getCombatantDerived(enemy);
+
+    if ((enemy.techniques || []).includes("regen") && enemy.hp < enemy.maxHp) {
+      const healAmt = Math.max(1, Math.round(enemy.maxHp * 0.05));
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + healAmt);
+      addCombatLog(`💚 <strong>Regen</strong> de ${enemy.name}: recuperou <strong>+${healAmt} HP</strong>.`);
+    }
+
+    if (derived.transformId !== "base" && derived.drainsKi && derived.transformKiConsumption > 0) {
+      const drain = Math.max(1, Math.round(derived.transformKiConsumption));
+      enemy.ki = Math.max(0, enemy.ki - drain);
+      addCombatLog(`⚡ <strong>${derived.transformLabel}</strong> drenou <strong>${drain} KI</strong> de ${enemy.name}.`);
+
+      if (enemy.ki <= 0) {
+        enemy.activeTransform = "base";
+        const baseD = getCombatantDerived(enemy);
+        enemy.maxHp = Math.round(baseD.hp);
+        enemy.maxKi = Math.round(baseD.kiBar);
+        enemy.maxStamina = Math.round(baseD.staminaBar);
+        enemy.hp = Math.min(enemy.hp, enemy.maxHp);
+        enemy.stamina = Math.min(enemy.stamina, enemy.maxStamina);
+        addCombatLog(`⚠️ O KI de <strong>${enemy.name}</strong> se esgotou e a transformação foi desfeita!`);
+      }
+    }
   }
 
   // Ações disparadas pelos botões do jogador
@@ -532,6 +598,13 @@
     enemy.ki = Math.max(0, Math.min(enemy.maxKi, Math.round((enemy.ki / Math.max(1, oldMaxKi)) * enemy.maxKi)));
     enemy.stamina = Math.max(0, Math.min(enemy.maxStamina, Math.round((enemy.stamina / Math.max(1, oldMaxStam)) * enemy.maxStamina)));
 
+    if (enemy.isBoss && exploreRun.currentEventType === "boss") {
+      const titleEl = document.getElementById("room-title");
+      if (titleEl) {
+        titleEl.textContent = `Chefe: ${enemy.name} (LV ${enemy.level})`;
+      }
+    }
+
     renderCombatRoom();
   }
 
@@ -549,16 +622,47 @@
       const kiPct = Math.max(0, Math.min(100, (enemy.ki / enemy.maxKi) * 100));
       const stamPct = Math.max(0, Math.min(100, (enemy.stamina / enemy.maxStamina) * 100));
       const isSealed = (enemy.mafubaTurns || 0) > 0 && enemy.hp > 0;
+      const enemyDerived = getCombatantDerived(enemy);
+      const activeTf = enemy.activeTransform && enemy.activeTransform !== "base"
+        ? TRANSFORMATIONS_DB[enemy.activeTransform]
+        : null;
 
       const statusTags = [];
+      if (enemy.isBoss) statusTags.push(`<span class="skill-tag dmg">👑 CHEFE</span>`);
+      if (activeTf) statusTags.push(`<span class="skill-tag passive">🔥 ${activeTf.name} (${activeTf.totalMultiplier}x)</span>`);
       if (enemy.hp <= 0) statusTags.push(`<span class="skill-tag dmg">Derrotado</span>`);
       if (isSealed) statusTags.push(`<span class="skill-tag passive">Selado (Mafuba: ${enemy.mafubaTurns}t)</span>`);
       if ((enemy.stunTurns || 0) > 0 && enemy.hp > 0) statusTags.push(`<span class="skill-tag ki">Atordoado (${enemy.stunTurns}t)</span>`);
 
+      let bossKitHtml = "";
+      if (enemy.isBoss) {
+        const techNames = (enemy.techniques || [])
+          .map(id => TECHNIQUES_DB[id]?.name)
+          .filter(Boolean);
+        const transNames = (enemy.transformations || [])
+          .map(id => {
+            const tf = TRANSFORMATIONS_DB[id];
+            return tf ? `${tf.name} (${tf.totalMultiplier}x)` : null;
+          })
+          .filter(Boolean);
+
+        const kitTags = [
+          ...techNames.map(n => `<span class="skill-tag ki">📘 ${n}</span>`),
+          ...transNames.map(n => `<span class="skill-tag dmg">⚡ ${n}</span>`)
+        ];
+        if (kitTags.length) {
+          bossKitHtml = `<div class="enemy-skills-mini">${kitTags.join("")}</div>`;
+        }
+      }
+
+      const rarityBadgeHtml = !enemy.isBoss && enemy.rarity
+        ? `${renderRarityBadgeHtml(enemy.rarity)} `
+        : "";
+
       return `
-        <div class="enemy-card ${enemy.hp <= 0 ? "defeated" : ""} ${isSealed ? "sealed" : ""}">
+        <div class="enemy-card ${enemy.isBoss ? "boss" : ""} ${enemy.hp <= 0 ? "defeated" : ""} ${isSealed ? "sealed" : ""}">
           <div class="enemy-card-top">
-            <strong>${enemy.name}</strong>
+            <strong>${enemy.isBoss ? "👑 " : ""}${rarityBadgeHtml}${enemy.name}${activeTf ? ` (${activeTf.name})` : ""}</strong>
             <div class="enemy-lv-controls">
               <button type="button" class="enemy-lv-btn" ${enemy.hp <= 0 || enemy.level <= (enemy.minLevel || 1) ? "disabled" : ""} onclick="adjustEnemyLevelForTest('${enemy.uid}', -1)">-1 LV</button>
               <span class="pill">LV ${enemy.level}</span>
@@ -566,9 +670,10 @@
             </div>
           </div>
           <div class="enemy-stats-mini">
-            Raça: ${enemy.race} • BP ${enemy.baseStats.bp} • STAM ${enemy.baseStats.stamina} • KI ${enemy.baseStats.ki}
+            Raça: ${enemy.race} • BP ${enemy.baseStats.bp} • STAM ${enemy.baseStats.stamina} • KI ${enemy.baseStats.ki} • Dano: ${formatNum(enemyDerived.damage, 1)}
           </div>
           ${statusTags.length ? `<div class="enemy-status-tags">${statusTags.join("")}</div>` : ""}
+          ${bossKitHtml}
           <div class="party-bar-row">
             <div class="party-bar-labels"><span>HP</span><span>${enemy.hp} / ${enemy.maxHp}</span></div>
             <div class="party-bar-track"><div class="party-bar-fill hp" style="width:${hpPct}%"></div></div>

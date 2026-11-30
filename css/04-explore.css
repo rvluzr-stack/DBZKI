@@ -183,12 +183,53 @@
   }
 
   .rate-bar-fill.enemy { background: var(--danger); }
-  .rate-bar-fill.elite-enemy { background: #ef4444; }
   .rate-bar-fill.ally { background: var(--ok); }
-  .rate-bar-fill.elite-ally { background: #10b981; }
   .rate-bar-fill.item { background: var(--accent-2); }
   .rate-bar-fill.mentor { background: var(--purple); }
   .rate-bar-fill.checkpoint { background: var(--accent); }
+
+  .rarity-legend-row {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rarity-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    vertical-align: middle;
+    line-height: 1.2;
+  }
+
+  .rarity-badge.rarity-n {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+  }
+
+  .rarity-badge.rarity-r {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent-2);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+  }
+
+  .rarity-badge.rarity-sr {
+    background: rgba(192, 132, 252, 0.18);
+    color: var(--purple);
+    border: 1px solid rgba(192, 132, 252, 0.5);
+  }
+
+  .rarity-badge.rarity-lr {
+    background: rgba(245, 158, 11, 0.22);
+    color: var(--accent-hover);
+    border: 1px solid rgba(251, 191, 36, 0.65);
+  }
 
   .stage-action-box {
     margin-top: 16px;

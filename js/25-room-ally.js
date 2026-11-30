@@ -147,7 +147,7 @@
     return `
       <div class="ally-recruit-card">
         <div class="enemy-card-top">
-          <strong>🤝 ${ally.name}</strong>
+          <strong>🤝 ${renderRarityBadgeHtml(ally.rarity)} ${ally.name}</strong>
           <div class="enemy-lv-controls">
             <button type="button" class="enemy-lv-btn" ${ally.level <= (ally.minLevel || 1) ? "disabled" : ""} onclick="adjustPendingAllyLevelForTest(-1)">-1 LV</button>
             <span class="pill">LV ${ally.level}</span>

@@ -23,46 +23,44 @@ fases
     dificuldade = Médio
     salas = 15
     nivel_chefe = 6
-    descricao = Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças de elite disputam território.
+    descricao = Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças poderosas disputam território.
   Exploração do Planeta Vampa
     dificuldade = Difícil
     salas = 20
     nivel_chefe = 8
-    descricao = Planeta inóspito repleto de criaturas brutais e adversários de elite, com pouquíssimos pontos seguros para descanso.
+    descricao = Planeta inóspito repleto de criaturas brutais e adversários perigosos, com pouquíssimos pontos seguros para descanso.
+
+raridades
+  N ^60
+  R ^30
+  SR ^15
+  LR ^5
 
 tipos_sala
   Encontro de Inimigos
-  Encontro de Inimigos de Elite
   Encontro de Aliados
-  Encontro de Aliados de Elite
   Aparição de Itens
   Encontro de Mestres
   Sala de Checkpoint
   Sala de Chefe
 
 eventos_red_ribbon
-  Encontro de Inimigos ^25
-  Encontro de Inimigos de Elite ^5
-  Encontro de Aliados ^20
-  Encontro de Aliados de Elite ^5
+  Encontro de Inimigos ^30
+  Encontro de Aliados ^25
   Aparição de Itens ^20
   Encontro de Mestres ^10
   Sala de Checkpoint ^15
 
 eventos_deserto
-  Encontro de Inimigos ^26
-  Encontro de Inimigos de Elite ^14
-  Encontro de Aliados ^15
-  Encontro de Aliados de Elite ^5
+  Encontro de Inimigos ^40
+  Encontro de Aliados ^20
   Aparição de Itens ^18
   Encontro de Mestres ^10
   Sala de Checkpoint ^12
 
 eventos_vampa
-  Encontro de Inimigos ^22
-  Encontro de Inimigos de Elite ^25
-  Encontro de Aliados ^5
-  Encontro de Aliados de Elite ^15
+  Encontro de Inimigos ^47
+  Encontro de Aliados ^20
   Aparição de Itens ^15
   Encontro de Mestres ^8
   Sala de Checkpoint ^10
@@ -86,38 +84,31 @@ mestres_vampa
   Mestre Kame ^100
 
 inimigos_red_ribbon
-  Saibaman ^100
-
-inimigos_elite_red_ribbon
-  Saibaman ^100
+  Saibaman ^60
 
 inimigos_deserto
-  Saibaman ^100
-
-inimigos_elite_deserto
-  Saibaman ^100
+  Saibaman ^60
 
 inimigos_vampa
-  Saibaman ^100
-
-inimigos_elite_vampa
-  Saibaman ^100
+  Saibaman ^60
 
 aliados_red_ribbon
-  Yamcha ^100
-
-aliados_elite_red_ribbon
-  Yamcha ^100
+  Yamcha ^60
 
 aliados_deserto
-  Yamcha ^100
-
-aliados_elite_deserto
-  Yamcha ^100
+  Yamcha ^60
 
 aliados_vampa
-  Yamcha ^100
+  Yamcha ^60
 
-aliados_elite_vampa
-  Yamcha ^100
+chefes_red_ribbon
+  Raditz ^100
+
+chefes_deserto
+  Raditz ^100
+
+chefes_vampa
+  Raditz ^100
+
+
 

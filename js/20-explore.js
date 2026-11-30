@@ -54,18 +54,20 @@
     document.getElementById("stage-detail-desc").textContent = current.description;
 
     document.getElementById("stage-structure-box").innerHTML = `
-      <strong>Estrutura de Salas:</strong> ${current.totalRoomsText}. Ao avançar de sala, os 7 tipos de evento competem entre si conforme as chances abaixo.
+      <strong>Estrutura de Salas:</strong> ${current.totalRoomsText}. Ao avançar de sala, os 5 tipos de evento competem entre si conforme as chances abaixo.
+      <div class="rarity-legend-row">
+        <span>Raridades (Inimigos & Aliados):</span>
+        ${Object.values(RARITY_CONFIG).map(cfg => `<span class="rarity-badge ${cfg.cssClass}">${cfg.label} ${cfg.weight}%</span>`).join("")}
+      </div>
     `;
 
     const r = current.rates;
-    const totalPct = r.enemies + r.eliteEnemies + r.allies + r.eliteAllies + r.items + r.mentors + r.checkpoints;
+    const totalPct = r.enemies + r.allies + r.items + r.mentors + r.checkpoints;
     document.getElementById("stage-rates-sum").textContent = `Soma das chances: ${totalPct}%`;
 
     const rateEntries = [
       { label: "⚔️ Encontros de Inimigos", pct: r.enemies, barClass: "enemy" },
-      { label: "💀 Encontros de Inimigos de Elite", pct: r.eliteEnemies, barClass: "elite-enemy" },
-      { label: "🤝 Encontro de Aliados", pct: r.allies, barClass: "ally" },
-      { label: "🌟 Encontro de Aliados de Elite", pct: r.eliteAllies, barClass: "elite-ally" },
+      { label: "🤝 Encontros de Aliados", pct: r.allies, barClass: "ally" },
       { label: "🎒 Aparições de Itens", pct: r.items, barClass: "item" },
       { label: "🥋 Encontros de Mestres", pct: r.mentors, barClass: "mentor" },
       { label: "⛺ Salas de Checkpoint", pct: r.checkpoints, barClass: "checkpoint", wide: true }
@@ -195,8 +197,8 @@
     return MENTORS_DB.mestre_kame;
   }
 
-  function rollStageEnemy(stage, isElite = false) {
-    const listName = isElite ? stage.perchanceEliteEnemyList : stage.perchanceEnemyList;
+  function rollStageEnemy(stage) {
+    const listName = stage.perchanceEnemyList;
     try {
       const perchanceList = window[listName];
       if (perchanceList && perchanceList.selectOne) {
@@ -206,21 +208,12 @@
       }
     } catch (e) {}
 
-    const table = (isElite ? stage.eliteEnemyTable : stage.enemyTable) || [{ enemyId: "saibaman", weight: 100 }];
-    const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
-    let roll = Math.random() * totalWeight;
-
-    for (const entry of table) {
-      roll -= entry.weight;
-      if (roll <= 0) {
-        return ENEMIES_DB[entry.enemyId] || ENEMIES_DB.saibaman;
-      }
-    }
-    return ENEMIES_DB.saibaman;
+    const table = stage.enemyTable || [{ enemyId: "saibaman" }];
+    return rollCandidateByRarity(table, ENEMIES_DB, "enemyId", ENEMIES_DB.saibaman);
   }
 
-  function rollStageAlly(stage, isElite = false) {
-    const listName = isElite ? stage.perchanceEliteAllyList : stage.perchanceAllyList;
+  function rollStageAlly(stage) {
+    const listName = stage.perchanceAllyList;
     try {
       const perchanceList = window[listName];
       if (perchanceList && perchanceList.selectOne) {
@@ -230,21 +223,38 @@
       }
     } catch (e) {}
 
-    const table = (isElite ? stage.eliteAllyTable : stage.allyTable) || [{ allyId: "yamcha", weight: 100 }];
+    const table = stage.allyTable || [{ allyId: "yamcha" }];
+    return rollCandidateByRarity(table, ALLIES_DB, "allyId", ALLIES_DB.yamcha);
+  }
+
+  function rollStageBoss(stage) {
+    try {
+      const perchanceList = window[stage.perchanceBossList];
+      if (perchanceList && perchanceList.selectOne) {
+        const pickedRaw = perchanceList.selectOne.toString();
+        const resolved = resolveBossByKey(pickedRaw);
+        if (resolved) return resolved;
+      }
+    } catch (e) {}
+
+    const table = stage.bossTable || [{ bossId: "raditz", weight: 100 }];
     const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
     let roll = Math.random() * totalWeight;
 
     for (const entry of table) {
       roll -= entry.weight;
       if (roll <= 0) {
-        return ALLIES_DB[entry.allyId] || ALLIES_DB.yamcha;
+        return BOSSES_DB[entry.bossId] || BOSSES_DB.raditz;
       }
     }
-    return ALLIES_DB.yamcha;
+    return BOSSES_DB.raditz;
   }
 
   function rollRoomEventType(stage, roomNumber) {
-    if (stage.bossRooms && stage.bossRooms.includes(roomNumber)) {
+    if (
+      (stage.bossRooms && stage.bossRooms.includes(roomNumber)) ||
+      (roomNumber > 0 && roomNumber % BOSS_ROOM_INTERVAL === 0)
+    ) {
       return "boss";
     }
 
@@ -255,14 +265,8 @@
     acc += r.enemies;
     if (roll < acc) return "enemies";
 
-    acc += r.eliteEnemies;
-    if (roll < acc) return "eliteEnemies";
-
     acc += r.allies;
     if (roll < acc) return "allies";
-
-    acc += r.eliteAllies;
-    if (roll < acc) return "eliteAllies";
 
     acc += r.items;
     if (roll < acc) return "items";
@@ -283,18 +287,18 @@
     if (eventType === "mentors") {
       return `[Local: ${stage.name} — Sala ${roomNumber}] Você encontra ${extraData.mentorName || "um Mestre"} observando o campo. Ele se dispõe a compartilhar seus ensinamentos com você.`;
     }
-    if (eventType === "enemies" || eventType === "eliteEnemies") {
+    if (eventType === "enemies") {
       const count = extraData.enemyCount || 1;
       if (count > 1) {
         return `[Local: ${stage.name} — Sala ${roomNumber}] Uma equipe de ${count} inimigos (${extraData.enemySummary || "adversários"}) bloqueia sua passagem e assume postura de combate!`;
       }
       return `[Local: ${stage.name} — Sala ${roomNumber}] Um ${extraData.enemyName || "inimigo"} bloqueia sua passagem e assume postura de ataque!`;
     }
-    if (eventType === "allies" || eventType === "eliteAllies") {
+    if (eventType === "allies") {
       return `[Local: ${stage.name} — Sala ${roomNumber}] Você encontra ${extraData.allyName || "um guerreiro aliado"} observando a área. Ele se dispõe a lutar ao seu lado se houver espaço na equipe.`;
     }
     if (eventType === "boss") {
-      return `[Local: ${stage.name} — Sala ${roomNumber}] Uma pressão esmagadora toma conta da sala. O Chefe (LV ${stage.bossLevel}) aguarda neste ponto!`;
+      return `[Local: ${stage.name} — Sala ${roomNumber}] Uma pressão esmagadora toma conta da sala. O Chefe ${extraData.bossName || "Guardião"} (LV ${extraData.bossLevel || 1}) bloqueia o caminho e assume postura de batalha!`;
     }
     return `[Local: ${stage.name} — Sala ${roomNumber}] Evento sorteado pela porcentagem da fase. (A narrativa dinâmica será gerada pela IA do Perchance na etapa de texto generativo).`;
   }
@@ -398,16 +402,13 @@
       narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, { mentorName: rolledMentor.name });
 
       renderMentorRoomInteraction();
-    } else if (eventType === "enemies" || eventType === "eliteEnemies") {
-      const isElite = eventType === "eliteEnemies";
-      const enemyParty = generateEnemyParty(stage, isElite);
+    } else if (eventType === "enemies") {
+      const enemyParty = generateEnemyParty(stage);
       const enemySummary = enemyParty.map(e => e.name).join(", ");
 
       exploreRun.roomResolved = false;
       badgeEl.className = "room-badge enemy";
-      badgeEl.textContent = isElite
-        ? `💀 INIMIGOS DE ELITE (${enemyParty.length})`
-        : `⚔️ ENCONTRO DE INIMIGOS (${enemyParty.length})`;
+      badgeEl.textContent = `⚔️ ENCONTRO DE INIMIGOS (${enemyParty.length})`;
 
       titleEl.textContent = enemyParty.length > 1
         ? `Combate em Equipe (${enemyParty.length} Inimigos)`
@@ -420,17 +421,16 @@
       });
 
       startCombatEncounter(enemyParty);
-    } else if (eventType === "allies" || eventType === "eliteAllies") {
-      const isElite = eventType === "eliteAllies";
-      const allyTemplate = rollStageAlly(stage, isElite);
-      const allyInstance = buildAllyInstance(allyTemplate.id, allyTemplate.baseLevel || 1, isElite);
+    } else if (eventType === "allies") {
+      const allyTemplate = rollStageAlly(stage);
+      const allyInstance = buildAllyInstance(allyTemplate.id, allyTemplate.baseLevel || 1);
 
       exploreRun.pendingAlly = allyInstance;
       exploreRun.pendingAllySwapMode = false;
       exploreRun.roomResolved = false;
 
       badgeEl.className = "room-badge ally";
-      badgeEl.textContent = isElite ? "🌟 ALIADO DE ELITE" : "🤝 ENCONTRO DE ALIADO";
+      badgeEl.textContent = "🤝 ENCONTRO DE ALIADO";
       titleEl.textContent = `Aliado Encontrado: ${allyInstance.name} (LV ${allyInstance.level})`;
       narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
         allyName: allyInstance.name
@@ -438,13 +438,19 @@
 
       renderAllyRoomInteraction();
     } else if (eventType === "boss") {
-      exploreRun.roomResolved = true;
+      const bossTemplate = rollStageBoss(stage);
+      const bossInstance = buildBossInstance(bossTemplate.id, bossTemplate.baseLevel || 1);
+
+      exploreRun.roomResolved = false;
       badgeEl.className = "room-badge boss";
-      badgeEl.textContent = `👑 SALA DE CHEFE (LV ${stage.bossLevel})`;
-      titleEl.textContent = `Guardião da Sala ${roomNumber}`;
-      narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType);
-      effectBox.className = "room-effect-box neutral";
-      effectBox.innerHTML = `<strong>Sala de Chefe Obrigatória:</strong> Os chefes oficiais da fase (LV ${stage.bossLevel}) serão conectados aqui na próxima etapa.`;
+      badgeEl.textContent = `👑 SALA DE CHEFE • SALA ${roomNumber}`;
+      titleEl.textContent = `Chefe: ${bossInstance.name} (LV ${bossInstance.level})`;
+      narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
+        bossName: bossInstance.name,
+        bossLevel: bossInstance.level
+      });
+
+      startCombatEncounter([bossInstance]);
     } else {
       exploreRun.roomResolved = true;
       badgeEl.className = "room-badge wip";

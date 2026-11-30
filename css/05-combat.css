@@ -34,6 +34,11 @@
     padding: 11px 12px;
   }
 
+  .enemy-card.boss {
+    border-color: rgba(245, 158, 11, 0.65);
+    background: linear-gradient(180deg, rgba(248, 113, 113, 0.08), rgba(19, 26, 38, 0.95));
+  }
+
   .enemy-card.defeated {
     opacity: 0.45;
     border-style: dashed;
@@ -57,6 +62,10 @@
     color: var(--danger);
   }
 
+  .enemy-card.boss .enemy-card-top strong {
+    color: var(--accent);
+  }
+
   .enemy-stats-mini {
     font-size: 11px;
     color: var(--muted);
@@ -68,6 +77,13 @@
     flex-wrap: wrap;
     gap: 5px;
     margin-bottom: 7px;
+  }
+
+  .enemy-skills-mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
   }
 
   .combat-controls-box {

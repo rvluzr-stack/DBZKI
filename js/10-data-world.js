@@ -48,11 +48,63 @@
     }
   };
 
+  function getRarityInfo(rarityCode) {
+    return RARITY_CONFIG[rarityCode] || RARITY_CONFIG.N;
+  }
+
+  function renderRarityBadgeHtml(rarityCode) {
+    const info = getRarityInfo(rarityCode);
+    return `<span class="rarity-badge ${info.cssClass}" title="Raridade ${info.label} — ${info.name} (${info.weight}%)">${info.label}</span>`;
+  }
+
+  function rollCandidateByRarity(entries, db, idKey, fallbackItem) {
+    const byRarity = {};
+    (entries || []).forEach(entry => {
+      const unitId = typeof entry === "string" ? entry : entry[idKey];
+      const unit = db[unitId];
+      if (!unit) return;
+      const rKey = RARITY_CONFIG[unit.rarity] ? unit.rarity : "N";
+      if (!byRarity[rKey]) byRarity[rKey] = [];
+      byRarity[rKey].push({
+        unit,
+        weight: (typeof entry === "object" && entry.weight > 0) ? entry.weight : 1
+      });
+    });
+
+    const availableTiers = Object.keys(byRarity);
+    if (!availableTiers.length) return fallbackItem;
+
+    const totalRarityWeight = availableTiers.reduce(
+      (sum, rKey) => sum + getRarityInfo(rKey).weight,
+      0
+    );
+    let rarityRoll = Math.random() * totalRarityWeight;
+    let chosenTier = availableTiers[availableTiers.length - 1];
+
+    for (const rKey of availableTiers) {
+      rarityRoll -= getRarityInfo(rKey).weight;
+      if (rarityRoll <= 0) {
+        chosenTier = rKey;
+        break;
+      }
+    }
+
+    const pool = byRarity[chosenTier];
+    const totalPoolWeight = pool.reduce((sum, item) => sum + item.weight, 0);
+    let unitRoll = Math.random() * totalPoolWeight;
+    for (const item of pool) {
+      unitRoll -= item.weight;
+      if (unitRoll <= 0) return item.unit;
+    }
+    return pool[pool.length - 1].unit;
+  }
+
   // Catálogo base de inimigos
   const ENEMIES_DB = {
     saibaman: {
       id: "saibaman",
       name: "Saibaman",
+      rarity: "N",
       race: "Monstro",
       baseLevel: 1,
       baseStats: { bp: 5, stamina: 5, ki: 5 },
@@ -70,7 +122,7 @@
   }
 
   // Cria uma instância de inimigo escalando automaticamente com pontos aleatórios por nível
-  function buildEnemyInstance(enemyId, level = 1, isElite = false, index = 1) {
+  function buildEnemyInstance(enemyId, level = 1, index = 1) {
     const template = ENEMIES_DB[enemyId] || ENEMIES_DB.saibaman;
     const raceCfg = NPC_RACE_CONFIG[template.race] || RACE_CONFIG[template.race] || { pointsPerLevel: 3 };
     const ptsPerLv = raceCfg.pointsPerLevel || 3;
@@ -94,15 +146,15 @@
     }
 
     const derived = calculateDerivedStats(stats, "base", template.techniques);
-    const displayName = isElite ? `${template.name} de Elite` : template.name;
+    const displayName = template.name;
 
     return {
       uid: `enemy_${template.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${index}`,
       templateId: template.id,
       baseName: displayName,
       name: displayName,
+      rarity: template.rarity || "N",
       race: template.race,
-      isElite,
       minLevel: minLv,
       level: targetLv,
       minBaseStats: { ...template.baseStats },
@@ -123,16 +175,15 @@
   }
 
   // Gera uma party inimiga com quantidade aleatória de 1 até MAX_ENEMY_PARTY_SIZE (4)
-  function generateEnemyParty(stage, isElite = false) {
+  function generateEnemyParty(stage) {
     const partySize = Math.floor(Math.random() * MAX_ENEMY_PARTY_SIZE) + 1;
     const rawParty = [];
 
     for (let i = 0; i < partySize; i++) {
-      const enemyTemplate = rollStageEnemy(stage, isElite);
+      const enemyTemplate = rollStageEnemy(stage);
       const instance = buildEnemyInstance(
         enemyTemplate.id,
         enemyTemplate.baseLevel || 1,
-        isElite,
         i + 1
       );
       rawParty.push(instance);
@@ -160,6 +211,7 @@
     yamcha: {
       id: "yamcha",
       name: "Yamcha",
+      rarity: "N",
       race: "Terráqueo / Humano",
       baseLevel: 1,
       baseStats: { bp: 11, stamina: 10, ki: 15 },
@@ -177,7 +229,7 @@
   }
 
   // Cria uma instância de aliado escalando automaticamente com pontos aleatórios por nível
-  function buildAllyInstance(allyId, level = 1, isElite = false) {
+  function buildAllyInstance(allyId, level = 1) {
     const template = ALLIES_DB[allyId] || ALLIES_DB.yamcha;
     const raceCfg = NPC_RACE_CONFIG[template.race] || RACE_CONFIG[template.race] || { pointsPerLevel: 1 };
     const ptsPerLv = raceCfg.pointsPerLevel || 1;
@@ -201,16 +253,16 @@
     }
 
     const derived = calculateDerivedStats(stats, "base", template.techniques);
-    const displayName = isElite ? `${template.name} de Elite` : template.name;
+    const displayName = template.name;
 
     return {
       id: `ally_${template.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       templateId: template.id,
       isLeader: false,
       isAllyNpc: true,
-      isElite,
       baseName: displayName,
       name: displayName,
+      rarity: template.rarity || "N",
       race: template.race,
       minLevel: minLv,
       level: targetLv,
@@ -232,6 +284,80 @@
     };
   }
 
+  // Catálogo base de chefes
+  const BOSSES_DB = {
+    raditz: {
+      id: "raditz",
+      name: "Raditz",
+      race: "Saiyajin",
+      baseLevel: 1,
+      baseStats: { bp: 20, stamina: 20, ki: 20 },
+      techniques: ["ki_blast", "energy_wave"],
+      transformations: ["oozaru"]
+    }
+  };
+
+  function resolveBossByKey(rawKey) {
+    if (!rawKey) return null;
+    const clean = String(rawKey).trim();
+    if (BOSSES_DB[clean]) return BOSSES_DB[clean];
+    const lower = clean.toLowerCase();
+    return Object.values(BOSSES_DB).find(b => b.name.toLowerCase() === lower) || null;
+  }
+
+  // Cria uma instância de chefe escalando automaticamente com pontos aleatórios por nível
+  function buildBossInstance(bossId, level = 1) {
+    const template = BOSSES_DB[bossId] || BOSSES_DB.raditz;
+    const raceCfg = NPC_RACE_CONFIG[template.race] || RACE_CONFIG[template.race] || { pointsPerLevel: 4 };
+    const ptsPerLv = raceCfg.pointsPerLevel || 4;
+
+    const minLv = template.baseLevel || 1;
+    const targetLv = Math.max(minLv, level);
+    const extraLevels = Math.max(0, targetLv - minLv);
+
+    const stats = { ...template.baseStats };
+    const levelAllocations = [];
+    const keys = ["bp", "stamina", "ki"];
+
+    for (let lv = 0; lv < extraLevels; lv++) {
+      const gainedThisLv = [];
+      for (let p = 0; p < ptsPerLv; p++) {
+        const chosenStat = keys[Math.floor(Math.random() * keys.length)];
+        stats[chosenStat] += 1;
+        gainedThisLv.push(chosenStat);
+      }
+      levelAllocations.push(gainedThisLv);
+    }
+
+    const derived = calculateDerivedStats(stats, "base", template.techniques);
+
+    return {
+      uid: `boss_${template.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      templateId: template.id,
+      baseName: template.name,
+      name: template.name,
+      race: template.race,
+      isBoss: true,
+      oozaruBlocked: false,
+      minLevel: minLv,
+      level: targetLv,
+      minBaseStats: { ...template.baseStats },
+      baseStats: stats,
+      levelAllocations,
+      activeTransform: "base",
+      techniques: [...template.techniques],
+      transformations: [...(template.transformations || [])],
+      hp: Math.round(derived.hp),
+      maxHp: Math.round(derived.hp),
+      ki: Math.round(derived.kiBar),
+      maxKi: Math.round(derived.kiBar),
+      stamina: Math.round(derived.staminaBar),
+      maxStamina: Math.round(derived.staminaBar),
+      stunTurns: 0,
+      mafubaTurns: 0
+    };
+  }
+
   const EXPLORE_STAGES = [
     {
       id: "red_ribbon_ruins",
@@ -248,18 +374,14 @@
       perchanceMentorList: "mestres_red_ribbon",
       mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
       perchanceEnemyList: "inimigos_red_ribbon",
-      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
-      perchanceEliteEnemyList: "inimigos_elite_red_ribbon",
-      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      enemyTable: [{ enemyId: "saibaman" }],
       perchanceAllyList: "aliados_red_ribbon",
-      allyTable: [{ allyId: "yamcha", weight: 100 }],
-      perchanceEliteAllyList: "aliados_elite_red_ribbon",
-      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
+      allyTable: [{ allyId: "yamcha" }],
+      perchanceBossList: "chefes_red_ribbon",
+      bossTable: [{ bossId: "raditz", weight: 100 }],
       rates: {
-        enemies: 25,
-        eliteEnemies: 5,
-        allies: 20,
-        eliteAllies: 5,
+        enemies: 30,
+        allies: 25,
         items: 20,
         mentors: 10,
         checkpoints: 15
@@ -271,27 +393,23 @@
       difficulty: "Médio",
       diffClass: "medium",
       totalRooms: 15,
-      bossRooms: [],
+      bossRooms: [5, 10, 15],
       bossLevel: 6,
-      totalRoomsText: "15 salas no total (Chefes em LV 6)",
-      description: "Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças de elite disputam território.",
+      totalRoomsText: "15 salas (Salas 5, 10 e 15 são Salas de Chefes obrigatórias)",
+      description: "Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças poderosas disputam território.",
       perchanceItemList: "itens_deserto",
       itemTable: [{ itemId: "senzu_bean", weight: 100 }],
       perchanceMentorList: "mestres_deserto",
       mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
       perchanceEnemyList: "inimigos_deserto",
-      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
-      perchanceEliteEnemyList: "inimigos_elite_deserto",
-      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      enemyTable: [{ enemyId: "saibaman" }],
       perchanceAllyList: "aliados_deserto",
-      allyTable: [{ allyId: "yamcha", weight: 100 }],
-      perchanceEliteAllyList: "aliados_elite_deserto",
-      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
+      allyTable: [{ allyId: "yamcha" }],
+      perchanceBossList: "chefes_deserto",
+      bossTable: [{ bossId: "raditz", weight: 100 }],
       rates: {
-        enemies: 26,
-        eliteEnemies: 14,
-        allies: 15,
-        eliteAllies: 5,
+        enemies: 40,
+        allies: 20,
         items: 18,
         mentors: 10,
         checkpoints: 12
@@ -303,27 +421,23 @@
       difficulty: "Difícil",
       diffClass: "hard",
       totalRooms: 20,
-      bossRooms: [],
+      bossRooms: [5, 10, 15, 20],
       bossLevel: 8,
-      totalRoomsText: "20 salas no total (Chefes em LV 8)",
-      description: "Planeta inóspito repleto de criaturas brutais e adversários de elite, com pouquíssimos pontos seguros para descanso.",
+      totalRoomsText: "20 salas (Salas 5, 10, 15 e 20 são Salas de Chefes obrigatórias)",
+      description: "Planeta inóspito repleto de criaturas brutais e adversários perigosos, com pouquíssimos pontos seguros para descanso.",
       perchanceItemList: "itens_vampa",
       itemTable: [{ itemId: "senzu_bean", weight: 100 }],
       perchanceMentorList: "mestres_vampa",
       mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
       perchanceEnemyList: "inimigos_vampa",
-      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
-      perchanceEliteEnemyList: "inimigos_elite_vampa",
-      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      enemyTable: [{ enemyId: "saibaman" }],
       perchanceAllyList: "aliados_vampa",
-      allyTable: [{ allyId: "yamcha", weight: 100 }],
-      perchanceEliteAllyList: "aliados_elite_vampa",
-      eliteAllyTable: [{ allyId: "yamcha", weight: 100 }],
+      allyTable: [{ allyId: "yamcha" }],
+      perchanceBossList: "chefes_vampa",
+      bossTable: [{ bossId: "raditz", weight: 100 }],
       rates: {
-        enemies: 22,
-        eliteEnemies: 25,
-        allies: 5,
-        eliteAllies: 15,
+        enemies: 47,
+        allies: 20,
         items: 15,
         mentors: 8,
         checkpoints: 10

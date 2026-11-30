@@ -140,10 +140,14 @@
         ? `<div class="party-stats-mini">BP ${m.baseStats.bp} • STAM ${m.baseStats.stamina} • KI ${m.baseStats.ki}</div>`
         : "";
 
+      const rarityBadgeHtml = !m.isLeader && m.rarity
+        ? `${renderRarityBadgeHtml(m.rarity)} `
+        : "";
+
       return `
         <div class="party-slot-card ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}">
           <div class="party-slot-top">
-            <strong>${m.name}${m.activeTransform && m.activeTransform !== "base" ? ` (${TRANSFORMATIONS_DB[m.activeTransform].name})` : ""}</strong>
+            <strong>${rarityBadgeHtml}${m.name}${m.activeTransform && m.activeTransform !== "base" ? ` (${TRANSFORMATIONS_DB[m.activeTransform].name})` : ""}</strong>
             ${lvBadgeHtml}
           </div>
           ${statsLineHtml}
