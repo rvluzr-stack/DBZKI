@@ -1,0 +1,262 @@
+  // =========================================================================
+  // 1. CATÁLOGO DE ITENS, MESTRES, INIMIGOS & FASES OFICIAIS
+  // =========================================================================
+  const ITEMS_DB = {
+    senzu_bean: {
+      id: "senzu_bean",
+      name: "Senzu Bean",
+      description: "Semente dos Deuses: recupera 100% das barras de HP, KI e Stamina de 1 personagem.",
+      useOnMember(member) {
+        member.hp = member.maxHp;
+        member.ki = member.maxKi;
+        member.stamina = member.maxStamina;
+      }
+    }
+  };
+
+  function resolveItemByKey(rawKey) {
+    if (!rawKey) return null;
+    const clean = String(rawKey).trim();
+    if (ITEMS_DB[clean]) return ITEMS_DB[clean];
+    const lower = clean.toLowerCase();
+    return Object.values(ITEMS_DB).find(item => item.name.toLowerCase() === lower) || null;
+  }
+
+  const MENTORS_DB = {
+    mestre_kame: {
+      id: "mestre_kame",
+      name: "Mestre Kame",
+      title: "O Eremita da Tartaruga",
+      description: "Criador da Escola Tartaruga. Pode ensinar técnicas clássicas e selamentos avançados para guerreiros dignos.",
+      techniques: ["kamehameha", "taiyoken", "mafuba"],
+      transformations: []
+    }
+  };
+
+  function resolveMentorByKey(rawKey) {
+    if (!rawKey) return null;
+    const clean = String(rawKey).trim();
+    if (MENTORS_DB[clean]) return MENTORS_DB[clean];
+    const lower = clean.toLowerCase();
+    return Object.values(MENTORS_DB).find(m => m.name.toLowerCase() === lower) || null;
+  }
+
+  // Raças genéricas exclusivas para NPCs/Inimigos (não aparecem na criação do jogador)
+  const NPC_RACE_CONFIG = {
+    "Monstro": {
+      pointsPerLevel: 3
+    }
+  };
+
+  // Catálogo base de inimigos
+  const ENEMIES_DB = {
+    saibaman: {
+      id: "saibaman",
+      name: "Saibaman",
+      race: "Monstro",
+      baseLevel: 1,
+      baseStats: { bp: 5, stamina: 5, ki: 5 },
+      techniques: ["ki_barrage", "energy_wave", "self_destruct"],
+      transformations: []
+    }
+  };
+
+  function resolveEnemyByKey(rawKey) {
+    if (!rawKey) return null;
+    const clean = String(rawKey).trim();
+    if (ENEMIES_DB[clean]) return ENEMIES_DB[clean];
+    const lower = clean.toLowerCase();
+    return Object.values(ENEMIES_DB).find(e => e.name.toLowerCase() === lower) || null;
+  }
+
+  // Cria uma instância de inimigo escalando automaticamente com pontos aleatórios por nível
+  function buildEnemyInstance(enemyId, level = 1, isElite = false, index = 1) {
+    const template = ENEMIES_DB[enemyId] || ENEMIES_DB.saibaman;
+    const raceCfg = NPC_RACE_CONFIG[template.race] || RACE_CONFIG[template.race] || { pointsPerLevel: 3 };
+    const ptsPerLv = raceCfg.pointsPerLevel || 3;
+
+    const minLv = template.baseLevel || 1;
+    const targetLv = Math.max(minLv, level);
+    const extraLevels = Math.max(0, targetLv - minLv);
+
+    const stats = { ...template.baseStats };
+    const levelAllocations = [];
+    const keys = ["bp", "stamina", "ki"];
+
+    for (let lv = 0; lv < extraLevels; lv++) {
+      const gainedThisLv = [];
+      for (let p = 0; p < ptsPerLv; p++) {
+        const chosenStat = keys[Math.floor(Math.random() * keys.length)];
+        stats[chosenStat] += 1;
+        gainedThisLv.push(chosenStat);
+      }
+      levelAllocations.push(gainedThisLv);
+    }
+
+    const derived = calculateDerivedStats(stats, "base", template.techniques);
+    const displayName = isElite ? `${template.name} de Elite` : template.name;
+
+    return {
+      uid: `enemy_${template.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${index}`,
+      templateId: template.id,
+      baseName: displayName,
+      name: displayName,
+      race: template.race,
+      isElite,
+      minLevel: minLv,
+      level: targetLv,
+      minBaseStats: { ...template.baseStats },
+      baseStats: stats,
+      levelAllocations,
+      activeTransform: "base",
+      techniques: [...template.techniques],
+      transformations: [...(template.transformations || [])],
+      hp: Math.round(derived.hp),
+      maxHp: Math.round(derived.hp),
+      ki: Math.round(derived.kiBar),
+      maxKi: Math.round(derived.kiBar),
+      stamina: Math.round(derived.staminaBar),
+      maxStamina: Math.round(derived.staminaBar),
+      stunTurns: 0,
+      mafubaTurns: 0
+    };
+  }
+
+  // Gera uma party inimiga com quantidade aleatória de 1 até MAX_ENEMY_PARTY_SIZE (4)
+  function generateEnemyParty(stage, isElite = false) {
+    const partySize = Math.floor(Math.random() * MAX_ENEMY_PARTY_SIZE) + 1;
+    const rawParty = [];
+
+    for (let i = 0; i < partySize; i++) {
+      const enemyTemplate = rollStageEnemy(stage, isElite);
+      const instance = buildEnemyInstance(
+        enemyTemplate.id,
+        enemyTemplate.baseLevel || 1,
+        isElite,
+        i + 1
+      );
+      rawParty.push(instance);
+    }
+
+    // Conta quantos inimigos têm o mesmo nome base para numerar (#1, #2...) apenas se houver repetidos
+    const nameCounts = {};
+    rawParty.forEach(e => {
+      nameCounts[e.baseName] = (nameCounts[e.baseName] || 0) + 1;
+    });
+
+    const nameCursors = {};
+    rawParty.forEach(e => {
+      if (nameCounts[e.baseName] > 1) {
+        nameCursors[e.baseName] = (nameCursors[e.baseName] || 0) + 1;
+        e.name = `${e.baseName} #${nameCursors[e.baseName]}`;
+      }
+    });
+
+    return rawParty;
+  }
+
+  const EXPLORE_STAGES = [
+    {
+      id: "red_ribbon_ruins",
+      name: "Ruínas da Red Ribbon",
+      difficulty: "Fácil",
+      diffClass: "easy",
+      totalRooms: 10,
+      bossRooms: [5, 10],
+      bossLevel: 5,
+      totalRoomsText: "10 salas (Salas 5 e 10 são Salas de Chefes obrigatórias)",
+      description: "Antigas instalações abandonadas da Red Ribbon, ainda protegidas por patrulhas remanescentes e sistemas de segurança.",
+      perchanceItemList: "itens_red_ribbon",
+      itemTable: [{ itemId: "senzu_bean", weight: 100 }],
+      perchanceMentorList: "mestres_red_ribbon",
+      mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
+      perchanceEnemyList: "inimigos_red_ribbon",
+      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceEliteEnemyList: "inimigos_elite_red_ribbon",
+      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      rates: {
+        enemies: 25,
+        eliteEnemies: 5,
+        allies: 20,
+        eliteAllies: 5,
+        items: 20,
+        mentors: 10,
+        checkpoints: 15
+      }
+    },
+    {
+      id: "vast_earth_desert",
+      name: "O Vasto Deserto da Terra",
+      difficulty: "Médio",
+      diffClass: "medium",
+      totalRooms: 15,
+      bossRooms: [],
+      bossLevel: 6,
+      totalRoomsText: "15 salas no total (Chefes em LV 6)",
+      description: "Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças de elite disputam território.",
+      perchanceItemList: "itens_deserto",
+      itemTable: [{ itemId: "senzu_bean", weight: 100 }],
+      perchanceMentorList: "mestres_deserto",
+      mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
+      perchanceEnemyList: "inimigos_deserto",
+      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceEliteEnemyList: "inimigos_elite_deserto",
+      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      rates: {
+        enemies: 26,
+        eliteEnemies: 14,
+        allies: 15,
+        eliteAllies: 5,
+        items: 18,
+        mentors: 10,
+        checkpoints: 12
+      }
+    },
+    {
+      id: "planet_vampa",
+      name: "Exploração do Planeta Vampa",
+      difficulty: "Difícil",
+      diffClass: "hard",
+      totalRooms: 20,
+      bossRooms: [],
+      bossLevel: 8,
+      totalRoomsText: "20 salas no total (Chefes em LV 8)",
+      description: "Planeta inóspito repleto de criaturas brutais e adversários de elite, com pouquíssimos pontos seguros para descanso.",
+      perchanceItemList: "itens_vampa",
+      itemTable: [{ itemId: "senzu_bean", weight: 100 }],
+      perchanceMentorList: "mestres_vampa",
+      mentorTable: [{ mentorId: "mestre_kame", weight: 100 }],
+      perchanceEnemyList: "inimigos_vampa",
+      enemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      perchanceEliteEnemyList: "inimigos_elite_vampa",
+      eliteEnemyTable: [{ enemyId: "saibaman", weight: 100 }],
+      rates: {
+        enemies: 22,
+        eliteEnemies: 25,
+        allies: 5,
+        eliteAllies: 15,
+        items: 15,
+        mentors: 8,
+        checkpoints: 10
+      }
+    }
+  ];
+
+  let selectedStageId = EXPLORE_STAGES[0].id;
+
+  // Estado ativo da exploração por salas e combate
+  const exploreRun = {
+    stage: null,
+    currentRoom: 1,
+    party: [],
+    inventory: [null, null, null], // 3 slots universais
+    activeUseSlot: null,           // Slot aberto para escolher alvo na party
+    currentEventType: null,
+    pendingItemId: null,           // Item sorteado aguardando aceitar/recusar
+    pendingItemSwapMode: false,    // True quando o inventário (3/3) está cheio
+    currentMentorId: null,         // Mestre sorteado na sala atual
+    mentorReplaceTarget: null,     // { kind: "tech"|"trans", skillId: "..." }
+    mentorLastMessage: "",
+    combat: null,                  // Estado ativo da batalha na sala
+    roomResolved: true
+  };

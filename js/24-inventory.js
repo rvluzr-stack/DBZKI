@@ -1,0 +1,150 @@
+  // =========================================================================
+  // INVENTÁRIO UNIVERSAL (3 SLOTS)
+  // =========================================================================
+  function toggleUseInventorySlot(slotIndex) {
+    if (!exploreRun.inventory[slotIndex]) return;
+    exploreRun.activeUseSlot = exploreRun.activeUseSlot === slotIndex ? null : slotIndex;
+    renderRunInventoryHud();
+  }
+
+  function useInventoryItemOnMember(slotIndex, memberIndex) {
+    const itemId = exploreRun.inventory[slotIndex];
+    const item = ITEMS_DB[itemId];
+    const member = exploreRun.party[memberIndex];
+    if (!item || !member) return;
+
+    item.useOnMember(member);
+    exploreRun.inventory[slotIndex] = null;
+    exploreRun.activeUseSlot = null;
+
+    document.getElementById("inventory-feedback").textContent =
+      `✓ ${item.name} usada em ${member.name}! (HP, KI e Stamina 100%)`;
+
+    if (exploreRun.currentEventType === "items" && !exploreRun.roomResolved && exploreRun.pendingItemId) {
+      exploreRun.pendingItemSwapMode = false;
+      renderItemRoomInteraction();
+    }
+
+    // Se estiver em combate ativo, consome o turno do personagem ativo
+    if (exploreRun.combat && exploreRun.combat.outcome === "ongoing") {
+      addCombatLog(`🎒 <strong>${item.name}</strong> usada em <strong>${member.name}</strong> (HP, KI e Stamina 100%).`);
+      renderRunPartyHud();
+      renderRunInventoryHud();
+      finishCurrentPlayerMemberTurn();
+      return;
+    }
+
+    renderRunPartyHud();
+    renderRunInventoryHud();
+  }
+
+  function renderRunInventoryHud() {
+    const grid = document.getElementById("run-inventory-grid");
+    if (!grid) return;
+
+    const combatBlocked =
+      exploreRun.combat &&
+      exploreRun.combat.outcome === "ongoing" &&
+      exploreRun.combat.pendingTargetAction !== null;
+
+    grid.innerHTML = exploreRun.inventory.map((itemId, idx) => {
+      if (!itemId || !ITEMS_DB[itemId]) {
+        return `<div class="inv-slot-card empty">Slot de Item #${idx + 1} Vazio</div>`;
+      }
+
+      const item = ITEMS_DB[itemId];
+      const isSelectingTarget = exploreRun.activeUseSlot === idx;
+
+      let targetPickerHtml = "";
+      if (isSelectingTarget) {
+        const memberBtns = exploreRun.party.filter(m => m.hp > 0).map((m, mIdx) => `
+          <button type="button" class="btn btn-primary btn-sm" onclick="useInventoryItemOnMember(${idx}, ${mIdx})">
+            ${m.name} (HP ${m.hp}/${m.maxHp})
+          </button>
+        `).join("");
+
+        targetPickerHtml = `
+          <div class="inv-target-box">
+            <span class="inv-target-label">Usar em qual personagem?</span>
+            ${memberBtns}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="inv-slot-card filled">
+          <div class="inv-slot-top">
+            <strong>#${idx + 1} • ${item.name}</strong>
+            <button type="button" class="btn btn-secondary btn-sm" ${combatBlocked ? "disabled" : ""} onclick="toggleUseInventorySlot(${idx})">
+              ${isSelectingTarget ? "Cancelar" : "Usar"}
+            </button>
+          </div>
+          <div class="inv-slot-desc">${item.description}</div>
+          ${targetPickerHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function advanceToNextRoom() {
+    const stage = exploreRun.stage;
+    if (!stage) return;
+
+    if (exploreRun.combat && exploreRun.combat.outcome === "defeat") {
+      goToExploreMenu();
+      return;
+    }
+
+    if (!exploreRun.roomResolved) return;
+
+    if (exploreRun.currentRoom >= stage.totalRooms) {
+      goToExploreMenu();
+      return;
+    }
+
+    enterRoom(exploreRun.currentRoom + 1);
+  }
+
+  function renderRunPartyHud() {
+    const grid = document.getElementById("run-party-grid");
+    const activeTurnIdx =
+      exploreRun.combat && exploreRun.combat.outcome === "ongoing"
+        ? exploreRun.combat.activePartyIndex
+        : -1;
+
+    grid.innerHTML = Array.from({ length: 4 }, (_, idx) => {
+      const m = exploreRun.party[idx];
+      if (!m) {
+        return `<div class="party-slot-card empty">Slot de Party #${idx + 1} Vazio</div>`;
+      }
+
+      const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+      const kiPct = Math.max(0, Math.min(100, (m.ki / m.maxKi) * 100));
+      const stamPct = Math.max(0, Math.min(100, (m.stamina / m.maxStamina) * 100));
+      const isTurn = idx === activeTurnIdx && m.hp > 0;
+
+      return `
+        <div class="party-slot-card ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}">
+          <div class="party-slot-top">
+            <strong>${m.name}${m.activeTransform && m.activeTransform !== "base" ? ` (${TRANSFORMATIONS_DB[m.activeTransform].name})` : ""}</strong>
+            <span class="pill">LV ${m.level}</span>
+          </div>
+
+          <div class="party-bar-row">
+            <div class="party-bar-labels"><span>HP</span><span>${m.hp} / ${m.maxHp}</span></div>
+            <div class="party-bar-track"><div class="party-bar-fill hp" style="width:${hpPct}%"></div></div>
+          </div>
+
+          <div class="party-bar-row">
+            <div class="party-bar-labels"><span>KI</span><span>${m.ki} / ${m.maxKi}</span></div>
+            <div class="party-bar-track"><div class="party-bar-fill ki" style="width:${kiPct}%"></div></div>
+          </div>
+
+          <div class="party-bar-row">
+            <div class="party-bar-labels"><span>STAM</span><span>${m.stamina} / ${m.maxStamina}</span></div>
+            <div class="party-bar-track"><div class="party-bar-fill stam" style="width:${stamPct}%"></div></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
