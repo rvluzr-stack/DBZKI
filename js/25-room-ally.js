@@ -44,6 +44,7 @@
     }
 
     unit.bp = unit.baseStats.bp;
+    unit.xpPerLevel = getXpRequiredForLevel(unit.race, unit.level);
 
     const newDerived = calculateDerivedStats(
       unit.baseStats,

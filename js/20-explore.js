@@ -9,7 +9,7 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(draftCharacter)); } catch (e) {}
 
     document.getElementById("explore-menu-char-badge").textContent =
-      `${draftCharacter.name} • LV ${draftCharacter.level} (BP ${draftCharacter.stats.bp})`;
+      `${draftCharacter.name} • LV ${draftCharacter.level} (BP ${draftCharacter.stats.bp}) • 🪙 ${draftCharacter.zeni || 0} Zeni`;
 
     renderExploreMenuStages();
     showScreen("view-explore-menu");
@@ -97,6 +97,7 @@
 
     exploreRun.stage = stage;
     exploreRun.currentRoom = 1;
+    exploreRun.zeni = draftCharacter.zeni || 0;
     exploreRun.inventory = [null, null, null];
     exploreRun.activeUseSlot = null;
     exploreRun.pendingItemId = null;
@@ -105,11 +106,13 @@
     exploreRun.pendingAllySwapMode = false;
     exploreRun.allyLastTestNote = "";
     exploreRun.currentMentorId = null;
+    exploreRun.mentorSelectedMemberId = null;
     exploreRun.mentorReplaceTarget = null;
     exploreRun.mentorLastMessage = "";
     exploreRun.combat = null;
     exploreRun.roomResolved = true;
 
+    const leaderRaceCfg = getRaceConfig(draftCharacter.race);
     exploreRun.party = [
       {
         id: "player",
@@ -117,6 +120,8 @@
         name: draftCharacter.name,
         race: draftCharacter.race,
         level: draftCharacter.level,
+        xp: draftCharacter.xp || 0,
+        xpPerLevel: getXpRequiredForLevel(draftCharacter.race, draftCharacter.level),
         baseStats: { ...draftCharacter.stats },
         bp: draftCharacter.stats.bp,
         activeTransform: "base",
@@ -363,6 +368,7 @@
     exploreRun.pendingAllySwapMode = false;
     exploreRun.allyLastTestNote = "";
     exploreRun.currentMentorId = null;
+    exploreRun.mentorSelectedMemberId = null;
     exploreRun.mentorReplaceTarget = null;
     exploreRun.mentorLastMessage = "";
     exploreRun.combat = null;

@@ -29,7 +29,14 @@
       title: "O Eremita da Tartaruga",
       description: "Criador da Escola Tartaruga. Pode ensinar técnicas clássicas e selamentos avançados para guerreiros dignos.",
       techniques: ["kamehameha", "taiyoken", "mafuba"],
-      transformations: []
+      transformations: [],
+      defaultSkillCost: 20,
+      techniqueCosts: {
+        kamehameha: 20,
+        taiyoken: 20,
+        mafuba: 20
+      },
+      transformationCosts: {}
     }
   };
 
@@ -109,7 +116,9 @@
       baseLevel: 1,
       baseStats: { bp: 5, stamina: 5, ki: 5 },
       techniques: ["ki_barrage", "energy_wave", "self_destruct"],
-      transformations: []
+      transformations: [],
+      xpReward: 20,
+      zeniReward: 10
     }
   };
 
@@ -170,7 +179,9 @@
       stamina: Math.round(derived.staminaBar),
       maxStamina: Math.round(derived.staminaBar),
       stunTurns: 0,
-      mafubaTurns: 0
+      mafubaTurns: 0,
+      xpReward: template.xpReward || 0,
+      zeniReward: template.zeniReward || 0
     };
   }
 
@@ -266,12 +277,16 @@
       race: template.race,
       minLevel: minLv,
       level: targetLv,
+      xp: 0,
+      xpPerLevel: getXpRequiredForLevel(template.race, targetLv),
       minBaseStats: { ...template.baseStats },
       baseStats: stats,
       bp: stats.bp,
       levelAllocations,
       activeTransform: "base",
       oozaruBlocked: false,
+      techniqueSlots: Math.max(raceCfg.techniqueSlots || 4, (template.techniques || []).length),
+      transformationSlots: Math.max(raceCfg.transformationSlots || 1, (template.transformations || []).length),
       techniques: [...template.techniques],
       transformations: [...(template.transformations || [])],
       hp: Math.round(derived.hp),
@@ -293,7 +308,9 @@
       baseLevel: 1,
       baseStats: { bp: 20, stamina: 20, ki: 20 },
       techniques: ["ki_blast", "energy_wave"],
-      transformations: ["oozaru"]
+      transformations: ["oozaru"],
+      xpReward: 100,
+      zeniReward: 50
     }
   };
 
@@ -354,8 +371,35 @@
       stamina: Math.round(derived.staminaBar),
       maxStamina: Math.round(derived.staminaBar),
       stunTurns: 0,
-      mafubaTurns: 0
+      mafubaTurns: 0,
+      xpReward: template.xpReward || 0,
+      zeniReward: template.zeniReward || 0
     };
+  }
+
+  function getStageTotalRooms(difficulty) {
+    return DIFFICULTY_ROOMS_CONFIG[difficulty] || 20;
+  }
+
+  function buildBossRoomsForDifficulty(difficulty) {
+    const total = getStageTotalRooms(difficulty);
+    const rooms = [];
+    for (let r = BOSS_ROOM_INTERVAL; r <= total; r += BOSS_ROOM_INTERVAL) {
+      rooms.push(r);
+    }
+    return rooms;
+  }
+
+  function formatStageRoomsText(difficulty) {
+    const total = getStageTotalRooms(difficulty);
+    const bosses = buildBossRoomsForDifficulty(difficulty);
+    if (!bosses.length) return `${total} salas`;
+    if (bosses.length === 1) {
+      return `${total} salas (Sala ${bosses[0]} é Sala de Chefe obrigatória)`;
+    }
+    const last = bosses[bosses.length - 1];
+    const init = bosses.slice(0, -1).join(", ");
+    return `${total} salas (Salas ${init} e ${last} são Salas de Chefes obrigatórias)`;
   }
 
   const EXPLORE_STAGES = [
@@ -364,10 +408,10 @@
       name: "Ruínas da Red Ribbon",
       difficulty: "Fácil",
       diffClass: "easy",
-      totalRooms: 10,
-      bossRooms: [5, 10],
+      totalRooms: getStageTotalRooms("Fácil"),
+      bossRooms: buildBossRoomsForDifficulty("Fácil"),
       bossLevel: 5,
-      totalRoomsText: "10 salas (Salas 5 e 10 são Salas de Chefes obrigatórias)",
+      totalRoomsText: formatStageRoomsText("Fácil"),
       description: "Antigas instalações abandonadas da Red Ribbon, ainda protegidas por patrulhas remanescentes e sistemas de segurança.",
       perchanceItemList: "itens_red_ribbon",
       itemTable: [{ itemId: "senzu_bean", weight: 100 }],
@@ -392,10 +436,10 @@
       name: "O Vasto Deserto da Terra",
       difficulty: "Médio",
       diffClass: "medium",
-      totalRooms: 15,
-      bossRooms: [5, 10, 15],
+      totalRooms: getStageTotalRooms("Médio"),
+      bossRooms: buildBossRoomsForDifficulty("Médio"),
       bossLevel: 6,
-      totalRoomsText: "15 salas (Salas 5, 10 e 15 são Salas de Chefes obrigatórias)",
+      totalRoomsText: formatStageRoomsText("Médio"),
       description: "Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças poderosas disputam território.",
       perchanceItemList: "itens_deserto",
       itemTable: [{ itemId: "senzu_bean", weight: 100 }],
@@ -420,10 +464,10 @@
       name: "Exploração do Planeta Vampa",
       difficulty: "Difícil",
       diffClass: "hard",
-      totalRooms: 20,
-      bossRooms: [5, 10, 15, 20],
+      totalRooms: getStageTotalRooms("Difícil"),
+      bossRooms: buildBossRoomsForDifficulty("Difícil"),
       bossLevel: 8,
-      totalRoomsText: "20 salas (Salas 5, 10, 15 e 20 são Salas de Chefes obrigatórias)",
+      totalRoomsText: formatStageRoomsText("Difícil"),
       description: "Planeta inóspito repleto de criaturas brutais e adversários perigosos, com pouquíssimos pontos seguros para descanso.",
       perchanceItemList: "itens_vampa",
       itemTable: [{ itemId: "senzu_bean", weight: 100 }],
@@ -451,6 +495,7 @@
   const exploreRun = {
     stage: null,
     currentRoom: 1,
+    zeni: 0,
     party: [],
     inventory: [null, null, null], // 3 slots universais
     activeUseSlot: null,           // Slot aberto para escolher alvo na party
@@ -461,6 +506,7 @@
     pendingAllySwapMode: false,    // True quando a party (4/4) está cheia
     allyLastTestNote: "",          // Feedback de teste de nível do aliado
     currentMentorId: null,         // Mestre sorteado na sala atual
+    mentorSelectedMemberId: null,  // Personagem da party selecionado para aprender com o mestre
     mentorReplaceTarget: null,     // { kind: "tech"|"trans", skillId: "..." }
     mentorLastMessage: "",
     combat: null,                  // Estado ativo da batalha na sala

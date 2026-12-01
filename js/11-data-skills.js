@@ -226,6 +226,9 @@
       startPoints: 10,
       pointsPerLevel: 4,
       xpPerLevel: 100,
+      xpGrowthBefore10: 0.10,
+      xpGrowthAfter10: 0.20,
+      chartColor: "#f59e0b",
       hasTailOption: true,
       techniqueSlots: 3,
       transformationSlots: 2,
@@ -242,6 +245,9 @@
       startPoints: 8,
       pointsPerLevel: 2,
       xpPerLevel: 80,
+      xpGrowthBefore10: 0.08,
+      xpGrowthAfter10: 0.14,
+      chartColor: "#38bdf8",
       hasTailOption: true,
       techniqueSlots: 4,
       transformationSlots: 2,
@@ -258,6 +264,9 @@
       startPoints: 6,
       pointsPerLevel: 1,
       xpPerLevel: 60,
+      xpGrowthBefore10: 0.05,
+      xpGrowthAfter10: 0.08,
+      chartColor: "#f87171",
       hasTailOption: false,
       techniqueSlots: 4,
       transformationSlots: 1,
@@ -273,6 +282,9 @@
       startPoints: 10,
       pointsPerLevel: 8,
       xpPerLevel: 100,
+      xpGrowthBefore10: 0.15,
+      xpGrowthAfter10: 0.20,
+      chartColor: "#4ade80",
       hasTailOption: false,
       techniqueSlots: 4,
       transformationSlots: 1,
@@ -288,6 +300,9 @@
       startPoints: 10,
       pointsPerLevel: 10,
       xpPerLevel: 140,
+      xpGrowthBefore10: 0.15,
+      xpGrowthAfter10: 0.25,
+      chartColor: "#c084fc",
       hasTailOption: false,
       techniqueSlots: 2,
       transformationSlots: 4,
@@ -300,6 +315,21 @@
       ]
     }
   };
+
+  function getXpRequiredForLevel(raceName, level = 1) {
+    const cfg = RACE_CONFIG[raceName] || RACE_CONFIG[DEFAULT_RACE];
+    const baseXp = cfg.xpPerLevel || 100;
+    const earlyRate = typeof cfg.xpGrowthBefore10 === "number" ? cfg.xpGrowthBefore10 : 0.10;
+    const lateRate = typeof cfg.xpGrowthAfter10 === "number" ? cfg.xpGrowthAfter10 : earlyRate;
+    const targetLv = Math.max(1, Math.floor(Number(level) || 1));
+
+    let required = baseXp;
+    for (let lv = 2; lv <= targetLv; lv++) {
+      const rate = lv > 10 ? lateRate : earlyRate;
+      required *= (1 + rate);
+    }
+    return Math.round(required);
+  }
 
   const AURA_COLORS = {
     "Dourada intensa": "rgba(250, 204, 21, 0.35)",
@@ -316,6 +346,7 @@
   const state = {
     level: 1,
     xp: 0,
+    zeni: 0,
     pointsLeft: RACE_CONFIG[DEFAULT_RACE].startPoints,
     stats: { ...BASE_MIN_STATS },
     minStats: { ...BASE_MIN_STATS },

@@ -39,6 +39,87 @@
     }
   }
 
+  function grantCombatVictoryRewards(combat) {
+    if (!combat || !combat.enemies) return;
+
+    let totalXp = 0;
+    let totalZeni = 0;
+
+    combat.enemies.forEach(enemy => {
+      const tpl = enemy.isBoss
+        ? BOSSES_DB[enemy.templateId]
+        : ENEMIES_DB[enemy.templateId];
+      const xpDrop = typeof enemy.xpReward === "number" ? enemy.xpReward : (tpl?.xpReward || 0);
+      const zeniDrop = typeof enemy.zeniReward === "number" ? enemy.zeniReward : (tpl?.zeniReward || 0);
+      totalXp += xpDrop;
+      totalZeni += zeniDrop;
+    });
+
+    if (totalZeni > 0) {
+      exploreRun.zeni = (exploreRun.zeni || 0) + totalZeni;
+      state.zeni = exploreRun.zeni;
+      if (draftCharacter) {
+        draftCharacter.zeni = exploreRun.zeni;
+      }
+    }
+
+    if (totalXp > 0 || totalZeni > 0) {
+      addCombatLog(
+        `💰 <strong>Recompensas da Batalha:</strong> <strong>+${totalXp} XP</strong> para cada membro da party e <strong>+${totalZeni} Zeni</strong> para a equipe (Saldo: 🪙 ${exploreRun.zeni || 0} Zeni).`
+      );
+    }
+
+    if (totalXp > 0) {
+      exploreRun.party.forEach(member => {
+        const raceCfg = getRaceConfig(member.race);
+        member.xpPerLevel = getXpRequiredForLevel(member.race, member.level);
+        member.xp = (member.xp || 0) + totalXp;
+
+        while (member.xp >= member.xpPerLevel) {
+          member.xp -= member.xpPerLevel;
+          if (member.isLeader) {
+            member.level += 1;
+            member.xpPerLevel = getXpRequiredForLevel(member.race, member.level);
+            state.level = member.level;
+            state.pointsLeft = (state.pointsLeft || 0) + raceCfg.pointsPerLevel;
+            if (draftCharacter) {
+              draftCharacter.level = member.level;
+              draftCharacter.xpPerLevel = member.xpPerLevel;
+              draftCharacter.pointsLeft = (draftCharacter.pointsLeft || 0) + raceCfg.pointsPerLevel;
+            }
+            const milestoneNote = member.level % LEVELS_PER_NEW_TECH === 0
+              ? ` • Marco de LV ${member.level}: +1 técnica desbloqueável na ficha!`
+              : "";
+            addCombatLog(
+              `🎉 <strong>${member.name}</strong> subiu para <strong>LV ${member.level}</strong>! (+${raceCfg.pointsPerLevel} pts disponíveis na ficha${milestoneNote})`
+            );
+          } else {
+            const res = scaleAllyUnitLevel(member, 1, false);
+            member.xpPerLevel = getXpRequiredForLevel(member.race, member.level);
+            const statSummary = res && res.gainedThisLv.length
+              ? ` (+${res.ptsPerLv} pt(s): ${res.gainedThisLv.map(s => s.toUpperCase()).join(", ")})`
+              : "";
+            addCombatLog(
+              `🎉 <strong>${member.name}</strong> subiu para <strong>LV ${member.level}</strong>!${statSummary}`
+            );
+          }
+        }
+
+        if (member.isLeader) {
+          state.xp = member.xp;
+          if (draftCharacter) {
+            draftCharacter.xp = member.xp;
+            draftCharacter.xpPerLevel = member.xpPerLevel;
+          }
+        }
+      });
+    }
+
+    if (draftCharacter) {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(draftCharacter)); } catch (e) {}
+    }
+  }
+
   function checkCombatEndConditions() {
     const combat = exploreRun.combat;
     if (!combat || combat.outcome !== "ongoing") return true;
@@ -84,6 +165,7 @@
       });
 
       addCombatLog(`🏆 <strong>Vitória!</strong> Todos os inimigos da sala foram derrotados.`);
+      grantCombatVictoryRewards(combat);
       renderRunPartyHud();
       renderCombatRoom();
       updateNextRoomButtonState();
@@ -249,6 +331,30 @@
     advanceToNextValidPlayerTurn(0);
   }
 
+  function isPermanentFormSuperseded(currentTfId, targetTfId) {
+    const currentTf = TRANSFORMATIONS_DB[currentTfId || "base"];
+    const targetTf = TRANSFORMATIONS_DB[targetTfId];
+    if (!currentTf || !currentTf.permanent) return false;
+    if (!targetTf || targetTf.id === "base") return true;
+    if (targetTf.id === currentTf.id) return false;
+
+    // Caminha na cadeia de pré-requisitos da forma permanente atual (ex.: F4 -> F3 -> F2)
+    let cursor = currentTf.requiresForm;
+    const visited = new Set();
+    while (cursor && !visited.has(cursor)) {
+      if (cursor === targetTf.id) return true;
+      visited.add(cursor);
+      cursor = TRANSFORMATIONS_DB[cursor]?.requiresForm || null;
+    }
+
+    // Impede regredir de uma forma permanente para outra forma permanente de multiplicador igual ou menor
+    if (targetTf.permanent && targetTf.totalMultiplier <= currentTf.totalMultiplier) {
+      return true;
+    }
+
+    return false;
+  }
+
   function tryActivateEnemyTransformation(enemy, combat) {
     if (!enemy || enemy.hp <= 0 || !(enemy.transformations || []).length) return;
     const currentTf = enemy.activeTransform || "base";
@@ -256,6 +362,7 @@
     for (const tfId of enemy.transformations) {
       const tf = TRANSFORMATIONS_DB[tfId];
       if (!tf || tf.id === currentTf) continue;
+      if (isPermanentFormSuperseded(currentTf, tf.id)) continue;
       if (tf.requiresTail && enemy.oozaruBlocked) continue;
       if (tf.id === "oozaru" && !combat.artificialMoon) continue;
       if (tf.requiresForm && currentTf !== tf.requiresForm) continue;
@@ -506,6 +613,15 @@
     const tf = TRANSFORMATIONS_DB[tfId];
     if (!actor || !tf) return;
 
+    const currentTfId = actor.activeTransform || "base";
+    if (currentTfId === tf.id) return;
+
+    if (isPermanentFormSuperseded(currentTfId, tf.id)) {
+      addCombatLog(`⚠️ <strong>${actor.name}</strong> já superou a <strong>${tf.name}</strong> e não pode regredir de uma forma permanente!`);
+      renderCombatRoom();
+      return;
+    }
+
     if (tf.id === "oozaru") {
       if (actor.oozaruBlocked) return;
       if (!combat.artificialMoon) {
@@ -515,7 +631,7 @@
       }
     }
 
-    if (tf.requiresForm && actor.activeTransform !== tf.requiresForm) {
+    if (tf.requiresForm && currentTfId !== tf.requiresForm) {
       addCombatLog(`⚠️ <strong>${tf.name}</strong> exige estar na <strong>${TRANSFORMATIONS_DB[tf.requiresForm].name}</strong>!`);
       renderCombatRoom();
       return;
@@ -758,14 +874,17 @@
         let transSectionHtml = "";
         if (equippedTrans.length) {
           const transBtns = equippedTrans.map(tf => {
-            const isActive = actor.activeTransform === tf.id;
+            const currentTfId = actor.activeTransform || "base";
+            const isActive = currentTfId === tf.id;
+            const superseded = isPermanentFormSuperseded(currentTfId, tf.id);
             const tailLocked = tf.requiresTail && actor.oozaruBlocked;
             const moonLocked = tf.id === "oozaru" && !combat.artificialMoon;
-            const formLocked = tf.requiresForm && actor.activeTransform !== tf.requiresForm;
-            const disabled = isActive || tailLocked || moonLocked || formLocked;
+            const formLocked = !superseded && tf.requiresForm && currentTfId !== tf.requiresForm;
+            const disabled = isActive || superseded || tailLocked || moonLocked || formLocked;
 
             let label = `${tf.name} (${tf.totalMultiplier}x)`;
             if (isActive) label = `✓ ${tf.name} Ativa`;
+            else if (superseded) label = `${tf.name} [Superada]`;
             else if (tailLocked) label = `${tf.name} [Sem Cauda]`;
             else if (moonLocked) label = `${tf.name} [Requer Power Ball]`;
             else if (formLocked) label = `${tf.name} [Requer ${TRANSFORMATIONS_DB[tf.requiresForm].name}]`;

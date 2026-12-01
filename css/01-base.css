@@ -145,6 +145,10 @@
     align-items: start;
   }
 
+  .portrait-panel {
+    align-self: start;
+  }
+
   @media (max-width: 1080px) {
     .create-grid {
       grid-template-columns: 1fr 1fr;
@@ -152,10 +156,11 @@
 
     .portrait-panel {
       grid-column: 1 / -1;
+      align-items: center;
     }
 
-    .portrait-box {
-      min-height: 300px;
+    .portrait-panel h3 {
+      text-align: center;
     }
   }
 
@@ -168,6 +173,7 @@
 
     .portrait-panel {
       grid-column: auto;
+      align-items: center;
     }
   }
 

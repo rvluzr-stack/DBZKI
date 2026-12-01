@@ -108,7 +108,16 @@
     enterRoom(exploreRun.currentRoom + 1);
   }
 
+  function renderRunZeniHud() {
+    const badge = document.getElementById("run-zeni-badge");
+    if (badge) {
+      badge.textContent = `🪙 ${exploreRun.zeni || 0} Zeni`;
+    }
+  }
+
   function renderRunPartyHud() {
+    renderRunZeniHud();
+
     const grid = document.getElementById("run-party-grid");
     const activeTurnIdx =
       exploreRun.combat && exploreRun.combat.outcome === "ongoing"
@@ -124,6 +133,9 @@
       const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
       const kiPct = Math.max(0, Math.min(100, (m.ki / m.maxKi) * 100));
       const stamPct = Math.max(0, Math.min(100, (m.stamina / m.maxStamina) * 100));
+      const xpPerLv = Math.max(1, m.xpPerLevel || getXpRequiredForLevel(m.race, m.level));
+      const xpVal = m.xp || 0;
+      const xpPct = Math.max(0, Math.min(100, (xpVal / xpPerLv) * 100));
       const isTurn = idx === activeTurnIdx && m.hp > 0;
 
       const lvBadgeHtml = m.isLeader
@@ -165,6 +177,11 @@
           <div class="party-bar-row">
             <div class="party-bar-labels"><span>STAM</span><span>${m.stamina} / ${m.maxStamina}</span></div>
             <div class="party-bar-track"><div class="party-bar-fill stam" style="width:${stamPct}%"></div></div>
+          </div>
+
+          <div class="party-bar-row">
+            <div class="party-bar-labels"><span>XP</span><span>${xpVal} / ${xpPerLv}</span></div>
+            <div class="party-bar-track"><div class="party-bar-fill xp" style="width:${xpPct}%"></div></div>
           </div>
         </div>
       `;

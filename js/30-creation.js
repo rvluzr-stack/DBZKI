@@ -329,14 +329,16 @@
     state.pointsLeft += cfg.pointsPerLevel;
     renderStats();
 
+    const nextXpReq = getXpRequiredForLevel(race, state.level);
     const milestoneNote = state.level % LEVELS_PER_NEW_TECH === 0
       ? ` • 🎉 Marco de LV ${state.level}: +1 nova técnica desbloqueável na ficha!`
       : "";
 
     setFeedback(
-      `Level Up! Agora você é LV ${state.level} (+${cfg.pointsPerLevel} pts; ${cfg.xpPerLevel} XP/lv)${milestoneNote}`,
+      `Level Up! Agora você é LV ${state.level} (+${cfg.pointsPerLevel} pts; Próx. LV: ${nextXpReq} XP)${milestoneNote}`,
       "ok"
     );
+    updatePreview();
   }
 
   function resetCreation() {
@@ -349,6 +351,7 @@
 
     state.level = 1;
     state.xp = 0;
+    state.zeni = 0;
     state.pointsLeft = cfg.startPoints;
     state.stats = { ...BASE_MIN_STATS };
     state.minStats = { ...BASE_MIN_STATS };
@@ -388,27 +391,178 @@
     }));
   }
 
-  function renderPortrait({ race, aura }) {
+  function renderPortrait({ name, race, aura }) {
     const auraTint = AURA_COLORS[aura] || "rgba(255, 255, 255, 0.12)";
     const layersEl = document.getElementById("portrait-layers");
-    const visualItems = getVisualSummaryList(race);
 
-    layersEl.innerHTML = `
-      <div style="
-        position:absolute;
-        inset:0;
-        background: radial-gradient(circle at 50% 45%, ${auraTint}, transparent 70%);
-      "></div>
+    if (layersEl) {
+      layersEl.innerHTML = `
+        <div style="
+          position:absolute;
+          inset:0;
+          background: radial-gradient(circle at 50% 45%, ${auraTint}, transparent 70%);
+        "></div>
+      `;
+    }
+
+    const nameEl = document.getElementById("portrait-name-label");
+    if (nameEl) nameEl.textContent = name || "Guerreiro Sem Nome";
+
+    const raceEl = document.getElementById("portrait-race-label");
+    if (raceEl) raceEl.textContent = race;
+  }
+
+  function toggleRaceXpChart() {
+    const panel = document.getElementById("race-xp-chart-panel");
+    const btn = document.getElementById("btn-toggle-xp-chart");
+    if (!panel) return;
+
+    const isOpening = panel.classList.contains("hidden");
+    if (isOpening) {
+      panel.classList.remove("hidden");
+      if (btn) btn.textContent = "📉 Ocultar Gráfico de Progressão de XP";
+      renderRaceXpChart();
+    } else {
+      panel.classList.add("hidden");
+      if (btn) btn.textContent = "📈 Ver Gráfico de Progressão de XP por Raça";
+    }
+  }
+
+  function renderRaceXpChart() {
+    const panel = document.getElementById("race-xp-chart-panel");
+    if (!panel || panel.classList.contains("hidden")) return;
+
+    const selectedRace = document.getElementById("char-race")?.value || DEFAULT_RACE;
+    const maxLevel = 20;
+    const levels = Array.from({ length: maxLevel }, (_, i) => i + 1);
+    const raceNames = Object.keys(RACE_CONFIG);
+
+    const series = raceNames.map(raceName => {
+      const cfg = RACE_CONFIG[raceName];
+      const values = levels.map(lv => getXpRequiredForLevel(raceName, lv));
+      return {
+        raceName,
+        shortName: raceName === "Terráqueo / Humano" ? "Terráqueo" : raceName,
+        color: cfg.chartColor || "#38bdf8",
+        earlyPct: Math.round((cfg.xpGrowthBefore10 || 0) * 100),
+        latePct: Math.round((cfg.xpGrowthAfter10 || 0) * 100),
+        values
+      };
+    });
+
+    const maxXp = Math.max(...series.flatMap(s => s.values), 100);
+    const yMax = Math.ceil(maxXp / 500) * 500;
+
+    const svgW = 360;
+    const svgH = 180;
+    const padL = 40;
+    const padR = 12;
+    const padT = 14;
+    const padB = 26;
+    const plotW = svgW - padL - padR;
+    const plotH = svgH - padT - padB;
+
+    const xAt = lv => padL + ((lv - 1) / (maxLevel - 1)) * plotW;
+    const yAt = val => padT + plotH - (val / yMax) * plotH;
+
+    // Linhas de grade horizontais (0%, 25%, 50%, 75%, 100%)
+    const yTicks = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
+      const val = Math.round(yMax * ratio);
+      const y = yAt(val);
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
+        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#94a3b8" font-size="8.5" text-anchor="end">${val}</text>
+      `;
+    }).join("");
+
+    // Rótulos do eixo X + linha vertical de transição no LV 10
+    const xTickLevels = [1, 5, 10, 15, 20];
+    const xTicks = xTickLevels.map(lv => {
+      const x = xAt(lv);
+      return `<text x="${x.toFixed(1)}" y="${svgH - 8}" fill="${lv === 10 ? "#fbbf24" : "#94a3b8"}" font-size="8.5" font-weight="${lv === 10 ? "700" : "400"}" text-anchor="middle">LV ${lv}</text>`;
+    }).join("");
+
+    const xLv10 = xAt(10);
+    const lv10Guide = `
+      <line x1="${xLv10.toFixed(1)}" y1="${padT}" x2="${xLv10.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(251,191,36,0.55)" stroke-width="1" stroke-dasharray="3,3" />
+      <text x="${(xLv10 + 3).toFixed(1)}" y="${padT + 9}" fill="#fbbf24" font-size="8" font-weight="700">&gt; LV 10</text>
     `;
 
-    document.getElementById("portrait-tags").innerHTML = visualItems
-      .map(item => `<span class="portrait-chip">${item.label}: <strong>${item.value}</strong></span>`)
-      .join("");
+    // Desenha primeiro as raças não selecionadas e a selecionada por último (em destaque por cima)
+    const orderedSeries = [
+      ...series.filter(s => s.raceName !== selectedRace),
+      ...series.filter(s => s.raceName === selectedRace)
+    ];
 
-    document.getElementById("portrait-race-label").textContent = `${race} • Aura ${aura}`;
-    document.getElementById("portrait-style-label").textContent = visualItems
-      .map(item => `${item.label}: ${item.value}`)
-      .join(" • ");
+    const linesSvg = orderedSeries.map(s => {
+      const isSelected = s.raceName === selectedRace;
+      const points = s.values
+        .map((val, idx) => `${xAt(idx + 1).toFixed(1)},${yAt(val).toFixed(1)}`)
+        .join(" ");
+      const strokeW = isSelected ? 2.6 : 1.5;
+      const opacity = isSelected ? 1 : 0.72;
+      const dots = [1, 10, 20].map(lv => {
+        const cx = xAt(lv).toFixed(1);
+        const cy = yAt(s.values[lv - 1]).toFixed(1);
+        const r = isSelected ? 3 : 2;
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s.color}" opacity="${opacity}"><title>${s.shortName} LV ${lv}: ${s.values[lv - 1]} XP</title></circle>`;
+      }).join("");
+
+      return `
+        <polyline fill="none" stroke="${s.color}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round" opacity="${opacity}" points="${points}" />
+        ${dots}
+      `;
+    }).join("");
+
+    const tableRowsHtml = series.map(s => {
+      const isSelected = s.raceName === selectedRace;
+      return `
+        <tr class="${isSelected ? "active-race" : ""}">
+          <td>
+            <span class="xp-race-name-cell">
+              <span class="xp-chart-dot" style="background:${s.color}"></span>
+              ${s.shortName}
+            </span>
+          </td>
+          <td class="num">+${s.earlyPct}% / +${s.latePct}%</td>
+          <td class="num">${s.values[0]}</td>
+          <td class="num">${s.values[9]}</td>
+          <td class="num">${s.values[19]}</td>
+        </tr>
+      `;
+    }).join("");
+
+    panel.innerHTML = `
+      <div class="xp-chart-header">
+        <strong>📈 Progressão de XP por Raça (LV 1 → LV 20)</strong>
+        <button type="button" class="xp-chart-close" title="Fechar gráfico" onclick="toggleRaceXpChart()">✕</button>
+      </div>
+      <div class="xp-chart-svg-wrap">
+        <svg class="xp-chart-svg" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Gráfico comparativo de XP por raça do nível 1 ao 20">
+          ${yTicks}
+          ${lv10Guide}
+          ${linesSvg}
+          ${xTicks}
+        </svg>
+      </div>
+      <div class="xp-chart-note">
+        XP necessário para avançar de nível. A linha pontilhada marca o <strong>LV 10</strong>, onde o percentual de subida por nível aumenta em todas as raças.
+      </div>
+      <table class="xp-chart-table">
+        <thead>
+          <tr>
+            <th>Raça</th>
+            <th class="num">≤10 / &gt;10</th>
+            <th class="num">LV 1</th>
+            <th class="num">LV 10</th>
+            <th class="num">LV 20</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRowsHtml}
+        </tbody>
+      </table>
+    `;
   }
 
   function updatePreview() {
@@ -418,10 +572,13 @@
     const aura = document.getElementById("char-aura").value;
     const bio = document.getElementById("char-bio").value.trim() || "Sem descrição definida ainda.";
     const visualItems = getVisualSummaryList(race);
+    const earlyPct = Math.round((cfg.xpGrowthBefore10 || 0) * 100);
+    const latePct = Math.round((cfg.xpGrowthAfter10 || 0) * 100);
+    const currentXpReq = getXpRequiredForLevel(race, state.level);
 
     document.getElementById("race-rule-box").innerHTML = `
       <strong>${race}:</strong> Inicia com <strong>${cfg.startPoints} pts</strong> •
-      Ganha <strong>+${cfg.pointsPerLevel} pts/lv</strong> (${cfg.xpPerLevel} XP/lv)<br>
+      Ganha <strong>+${cfg.pointsPerLevel} pts/lv</strong> (${currentXpReq} XP no LV ${state.level} • +${earlyPct}%/lv, +${latePct}% após LV 10)<br>
       Slots: <strong>${cfg.techniqueSlots} Técnicas</strong> •
       <strong>${cfg.transformationSlots} Transformações</strong> •
       <strong>+1 Técnica a cada ${LEVELS_PER_NEW_TECH} LVs</strong>
@@ -433,7 +590,8 @@
       `Aura: ${aura} • ` + visualItems.map(v => `${v.label}: ${v.value}`).join(" • ");
     document.getElementById("prev-bio").textContent = bio;
 
-    renderPortrait({ race, aura });
+    renderPortrait({ name, race, aura });
+    renderRaceXpChart();
   }
 
   function setFeedback(msg, type) {

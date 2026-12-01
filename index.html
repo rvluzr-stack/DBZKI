@@ -62,6 +62,13 @@
 
         <div id="race-rule-box" class="race-rule-box"></div>
 
+        <div class="xp-chart-toggle-row">
+          <button type="button" id="btn-toggle-xp-chart" class="btn btn-secondary btn-sm full-width" onclick="toggleRaceXpChart()">
+            📈 Ver Gráfico de Progressão de XP por Raça
+          </button>
+        </div>
+        <div id="race-xp-chart-panel" class="xp-chart-panel hidden"></div>
+
         <!-- BOTÕES DINÂMICOS DE CUSTOMIZAÇÃO POR RAÇA -->
         <div id="visual-custom-container" class="visual-custom-container"></div>
 
@@ -161,12 +168,11 @@
       <!-- COLUNA DIREITA: RETRATO / CUSTOMIZAÇÃO VISUAL -->
       <div class="panel portrait-panel">
         <h3>Retrato do Guerreiro</h3>
-        <div id="character-portrait" class="portrait-box" aria-label="Retrato customizável do personagem">
+        <div id="character-portrait" class="portrait-box" aria-label="Retrato do personagem">
           <div id="portrait-layers" class="portrait-layers"></div>
-          <div id="portrait-tags" class="portrait-tags"></div>
           <div class="portrait-caption">
-            <span id="portrait-race-label">Saiyajin</span>
-            <small id="portrait-style-label"></small>
+            <span id="portrait-name-label">Guerreiro Sem Nome</span>
+            <small id="portrait-race-label">Saiyajin</small>
           </div>
         </div>
       </div>
@@ -327,7 +333,10 @@
     <!-- HUD DA PARTY (ATÉ 4 MEMBROS) -->
     <div class="run-party-bar">
       <div class="run-party-header">
-        <h4>Equipe na Exploração (Party)</h4>
+        <div class="run-party-title-group">
+          <h4>Equipe na Exploração (Party)</h4>
+          <span id="run-zeni-badge" class="zeni-badge">🪙 0 Zeni</span>
+        </div>
         <button type="button" class="btn btn-ghost btn-sm" onclick="simulatePartyDrainForTest()">
           Simular Dano / Gasto de KI & Stam (Teste)
         </button>

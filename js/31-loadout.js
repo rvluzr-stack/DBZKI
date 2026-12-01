@@ -33,7 +33,8 @@
       oozaruBlocked,
       level: state.level,
       xp: state.xp,
-      xpPerLevel: cfg.xpPerLevel,
+      zeni: state.zeni || 0,
+      xpPerLevel: getXpRequiredForLevel(race, state.level),
       pointsPerLevel: cfg.pointsPerLevel,
       pointsLeft: state.pointsLeft,
       techniqueSlots: cfg.techniqueSlots,
@@ -58,6 +59,7 @@
     const cfg = getRaceConfig(draftCharacter.race);
 
     draftCharacter.level += 1;
+    draftCharacter.xpPerLevel = getXpRequiredForLevel(draftCharacter.race, draftCharacter.level);
     draftCharacter.pointsLeft += cfg.pointsPerLevel;
     state.level = draftCharacter.level;
     state.pointsLeft = draftCharacter.pointsLeft;
@@ -474,6 +476,7 @@
 
       state.level = char.level || 1;
       state.xp = char.xp || 0;
+      state.zeni = char.zeni || 0;
       state.pointsLeft = char.pointsLeft ?? 0;
       state.stats = { ...char.stats };
       state.minStats = { ...BASE_MIN_STATS };
@@ -494,6 +497,9 @@
 
       draftCharacter = {
         ...char,
+        xp: state.xp,
+        xpPerLevel: getXpRequiredForLevel(race, state.level),
+        zeni: state.zeni,
         visuals: { ...state.visuals },
         oozaruBlocked: isOozaruBlocked(race, state.visuals),
         equippedTechniques: [...state.equippedTechniques],

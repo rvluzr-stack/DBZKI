@@ -13,20 +13,25 @@ aura_cor
   Vermelha flamejante
   Verde esmeralda
 
+salas_por_dificuldade
+  Fácil = 20
+  Médio = 30
+  Difícil = 40
+
 fases
   Ruínas da Red Ribbon
     dificuldade = Fácil
-    salas = 10
+    salas = 20
     nivel_chefe = 5
     descricao = Antigas instalações abandonadas da Red Ribbon, ainda protegidas por patrulhas remanescentes e sistemas de segurança.
   O Vasto Deserto da Terra
     dificuldade = Médio
-    salas = 15
+    salas = 30
     nivel_chefe = 6
     descricao = Região árida de cânions e tempestades de areia onde guerreiros errantes, saqueadores e ameaças poderosas disputam território.
   Exploração do Planeta Vampa
     dificuldade = Difícil
-    salas = 20
+    salas = 40
     nivel_chefe = 8
     descricao = Planeta inóspito repleto de criaturas brutais e adversários perigosos, com pouquíssimos pontos seguros para descanso.
 
