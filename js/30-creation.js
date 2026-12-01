@@ -119,7 +119,7 @@
     const effectiveKi = baseStats.ki * mult;
     const effectiveStamina = baseStats.stamina * mult;
 
-    const hp = 100 * (1 + 0.01 * effectiveBp);
+    const hp = 100 * (1 + 0.01 * effectiveStamina);
     const damage = 5 * (1 + 0.1 * effectiveBp);
 
     let kiBar = 5 * (1 + effectiveKi);
@@ -185,7 +185,7 @@
       <div class="derived-card">
         <span>HP Máximo</span>
         <strong>${formatNum(derived.hp, 2)}</strong>
-        <small>Base 100 × (1 + 0.01 × ${formatNum(derived.effectiveBp, 2)})</small>
+        <small>Base 100 × (1 + 0.01 × ${formatNum(derived.effectiveStamina, 2)} Stamina)</small>
       </div>
       <div class="derived-card">
         <span>Dano (Damage)</span>

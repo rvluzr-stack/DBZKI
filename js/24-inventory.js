@@ -156,6 +156,17 @@
         ? `${renderRarityBadgeHtml(m.rarity)} `
         : "";
 
+      const statusBadges = [];
+      if (m.hp > 0 && m.isBlocking) {
+        statusBadges.push(`<span class="skill-tag ki">🛡️ Block (-50% dano)</span>`);
+      }
+      if (m.hp > 0 && typeof isUnitExhausted === "function" && isUnitExhausted(m)) {
+        statusBadges.push(`<span class="skill-tag dmg">🥵 Exausto (≤10% Stam)</span>`);
+      }
+      const statusBadgesHtml = statusBadges.length
+        ? `<div class="party-status-tags">${statusBadges.join("")}</div>`
+        : "";
+
       return `
         <div class="party-slot-card ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}">
           <div class="party-slot-top">
@@ -163,6 +174,7 @@
             ${lvBadgeHtml}
           </div>
           ${statsLineHtml}
+          ${statusBadgesHtml}
 
           <div class="party-bar-row">
             <div class="party-bar-labels"><span>HP</span><span>${m.hp} / ${m.maxHp}</span></div>

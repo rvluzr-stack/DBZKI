@@ -20,6 +20,81 @@
     border-radius: 999px;
   }
 
+  .combat-initiative-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+    padding: 7px 9px;
+    background: rgba(11, 15, 23, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .combat-initiative-label {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-size: 10px;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+
+  .init-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+
+  .init-chip.party {
+    border-color: rgba(56, 189, 248, 0.35);
+    color: var(--accent-2);
+  }
+
+  .init-chip.enemy {
+    border-color: rgba(248, 113, 113, 0.35);
+    color: var(--danger);
+  }
+
+  .init-chip.active {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--accent);
+    color: var(--accent-hover);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+  }
+
+  .init-chip.acted {
+    opacity: 0.45;
+  }
+
+  .party-status-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .combat-exhausted-warn {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--danger);
+    background: rgba(248, 113, 113, 0.12);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: 7px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+  }
+
   .enemies-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));

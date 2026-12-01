@@ -12,30 +12,162 @@
     return enemy.hp <= 0 || (enemy.mafubaTurns || 0) > 0;
   }
 
+  const HIDDEN_DODGE_CHANCE = 0.05;
+
+  function isUnitExhausted(unit) {
+    return Boolean(unit && (unit.maxStamina || 0) > 0 && (unit.stamina || 0) <= unit.maxStamina * 0.10);
+  }
+
+  function getBlockStaminaCost(unit) {
+    return Math.max(1, Math.round((unit?.maxStamina || 0) * 0.05));
+  }
+
+  function getDodgeStaminaCost(unit) {
+    return Math.max(1, Math.round((unit?.maxStamina || 0) * 0.05));
+  }
+
+  function getEffectiveSkillKiCost(unit, baseKiCost) {
+    if (!baseKiCost || baseKiCost <= 0) return 0;
+    let cost = baseKiCost;
+    if (unit && (unit.techniques || []).includes("ki_control")) {
+      cost *= 0.9;
+    }
+    if (isUnitExhausted(unit)) {
+      cost *= 1.1;
+    }
+    return Math.ceil(Number(cost.toFixed(6)));
+  }
+
+  function applyAttackDamage(target, rawDamage, options = {}) {
+    const canDodge = options.canDodge !== false;
+    const unblockable = Boolean(options.unblockable);
+
+    // Habilidade passiva oculta: 5% de chance de esquivar de ataques físicos ou de KI (0 dano, -5% Stamina máx.)
+    if (canDodge && target && target.hp > 0 && (target.mafubaTurns || 0) <= 0) {
+      const dodgeCost = getDodgeStaminaCost(target);
+      if ((target.stamina || 0) >= dodgeCost && Math.random() < HIDDEN_DODGE_CHANCE) {
+        target.stamina = Math.max(0, target.stamina - dodgeCost);
+        return {
+          dodged: true,
+          damage: 0,
+          blocked: false,
+          exhaustedBonus: false,
+          dodgeCost
+        };
+      }
+    }
+
+    let dmg = Math.max(1, Number(rawDamage) || 1);
+    let blocked = false;
+    let exhaustedBonus = false;
+
+    if (target && target.isBlocking && !unblockable) {
+      dmg *= 0.5;
+      blocked = true;
+    }
+
+    if (isUnitExhausted(target)) {
+      dmg *= 1.1;
+      exhaustedBonus = true;
+    }
+
+    const finalDmg = Math.max(1, Math.round(dmg));
+    if (target) {
+      target.hp = Math.max(0, target.hp - finalDmg);
+    }
+
+    return {
+      dodged: false,
+      damage: finalDmg,
+      blocked,
+      exhaustedBonus,
+      dodgeCost: 0
+    };
+  }
+
+  function formatDamageModifiersNote(res) {
+    const notes = [];
+    if (res.blocked) notes.push("🛡️ Block -50%");
+    if (res.exhaustedBonus) notes.push("🥵 Exausto +10%");
+    return notes.length ? ` (${notes.join(" • ")})` : "";
+  }
+
+  function resolveQueueUnit(entry, combat) {
+    if (!entry || !combat) return null;
+    if (entry.side === "party") {
+      return exploreRun.party.find(m => m.id === entry.id) || null;
+    }
+    return combat.enemies.find(e => e.uid === entry.uid) || null;
+  }
+
+  function buildRoundTurnQueue(combat) {
+    const entries = [];
+
+    exploreRun.party.forEach(m => {
+      if (m && m.hp > 0) {
+        entries.push({
+          side: "party",
+          id: m.id,
+          name: m.name,
+          staminaStat: getCombatantDerived(m).effectiveStamina,
+          tieRoll: Math.random()
+        });
+      }
+    });
+
+    (combat.enemies || []).forEach(e => {
+      if (e && e.hp > 0) {
+        entries.push({
+          side: "enemy",
+          uid: e.uid,
+          name: e.name,
+          staminaStat: getCombatantDerived(e).effectiveStamina,
+          tieRoll: Math.random()
+        });
+      }
+    });
+
+    entries.sort((a, b) => (b.staminaStat - a.staminaStat) || (b.tieRoll - a.tieRoll));
+    return entries;
+  }
+
   function startCombatEncounter(enemiesList) {
     exploreRun.party.forEach(m => {
       m.stunTurns = 0;
+      m.isBlocking = false;
+    });
+    enemiesList.forEach(e => {
+      e.isBlocking = false;
     });
 
     exploreRun.combat = {
       round: 1,
-      activePartyIndex: 0,
+      activePartyIndex: -1,
+      activeQueueIndex: -1,
+      turnQueue: [],
+      turnCursor: 0,
       artificialMoon: false,
-      pendingTargetAction: null, // { type: "basic" | "tech", techId?: string }
+      pendingTargetAction: null, // { type: "basic" | "tech" | "heal", techId?: string }
       enemies: enemiesList,
       outcome: "ongoing", // "ongoing" | "victory" | "defeat"
       logs: [`⚔️ Combate iniciado contra <strong>${enemiesList.map(e => `${e.name} (LV ${e.level})`).join(", ")}</strong>!`]
     };
 
-    advanceToNextValidPlayerTurn(0);
+    exploreRun.combat.turnQueue = buildRoundTurnQueue(exploreRun.combat);
+    const orderSummary = exploreRun.combat.turnQueue
+      .map(entry => `${entry.name} (${formatNum(entry.staminaStat, 1)})`)
+      .join(" → ");
+    addCombatLog(`⚡ <strong>Ordem de Iniciativa (Stamina):</strong> ${orderSummary}`);
+
+    processNextTurnInQueue();
     renderCombatRoom();
   }
 
   function addCombatLog(htmlMsg) {
     if (!exploreRun.combat) return;
     exploreRun.combat.logs.unshift(htmlMsg);
-    if (exploreRun.combat.logs.length > 35) {
-      exploreRun.combat.logs.length = 35;
+    if (exploreRun.combat.logs.length > 40) {
+      exploreRun.combat.logs.length = 40;
     }
   }
 
@@ -127,7 +259,9 @@
     const livingParty = exploreRun.party.filter(m => m.hp > 0);
     if (livingParty.length === 0) {
       combat.outcome = "defeat";
+      combat.activePartyIndex = -1;
       exploreRun.roomResolved = true;
+      exploreRun.party.forEach(m => { m.isBlocking = false; });
       addCombatLog(`💀 <strong>Toda a sua equipe foi derrotada!</strong>`);
       renderRunPartyHud();
       renderCombatRoom();
@@ -147,10 +281,12 @@
       });
 
       combat.outcome = "victory";
+      combat.activePartyIndex = -1;
       exploreRun.roomResolved = true;
 
-      // Encerra transformações temporárias (não permanentes) após a luta
+      // Encerra Block, encerra transformações temporárias e recupera +20% da Barra de Stamina de toda a party
       exploreRun.party.forEach(m => {
+        m.isBlocking = false;
         const tf = TRANSFORMATIONS_DB[m.activeTransform || "base"];
         if (tf && tf.id !== "base" && !tf.permanent) {
           m.activeTransform = "base";
@@ -162,9 +298,13 @@
           m.ki = Math.min(m.ki, m.maxKi);
           m.stamina = Math.min(m.stamina, m.maxStamina);
         }
+
+        const stamGain = Math.max(1, Math.round(m.maxStamina * 0.2));
+        m.stamina = Math.min(m.maxStamina, (m.stamina || 0) + stamGain);
       });
 
       addCombatLog(`🏆 <strong>Vitória!</strong> Todos os inimigos da sala foram derrotados.`);
+      addCombatLog(`💨 <strong>Fim de Batalha:</strong> Todos os membros da party recuperaram <strong>+20% da Barra de Stamina</strong>.`);
       grantCombatVictoryRewards(combat);
       renderRunPartyHud();
       renderCombatRoom();
@@ -205,31 +345,60 @@
     }
   }
 
-  function advanceToNextValidPlayerTurn(startIndex) {
+  function processNextTurnInQueue() {
     const combat = exploreRun.combat;
     if (!combat || checkCombatEndConditions()) return;
 
-    for (let i = startIndex; i < exploreRun.party.length; i++) {
-      const member = exploreRun.party[i];
-      if (!member || member.hp <= 0) continue;
+    let guardSteps = 0;
+    while (combat.outcome === "ongoing" && guardSteps < 200) {
+      guardSteps++;
 
-      if ((member.stunTurns || 0) > 0) {
-        member.stunTurns -= 1;
-        addCombatLog(`💫 <strong>${member.name}</strong> está atordoado/cego e perdeu este turno!`);
-        applyEndOfTurnEffectsForPartyMember(member);
-        if (checkCombatEndConditions()) return;
-        continue;
+      if (!combat.turnQueue || combat.turnCursor >= combat.turnQueue.length) {
+        combat.round += 1;
+        combat.turnQueue = buildRoundTurnQueue(combat);
+        combat.turnCursor = 0;
+        combat.activeQueueIndex = -1;
+        if (!combat.turnQueue.length) {
+          checkCombatEndConditions();
+          return;
+        }
       }
 
-      combat.activePartyIndex = i;
-      combat.pendingTargetAction = null;
-      renderRunPartyHud();
-      renderCombatRoom();
-      return;
-    }
+      const qIdx = combat.turnCursor;
+      const entry = combat.turnQueue[qIdx];
+      combat.turnCursor += 1;
 
-    // Todos os membros vivos da party agiram -> Turno dos Inimigos
-    executeEnemiesTurn();
+      const unit = resolveQueueUnit(entry, combat);
+      if (!unit || unit.hp <= 0) continue;
+
+      // Block permanece ativo até o início do próximo turno do próprio personagem
+      unit.isBlocking = false;
+      combat.activeQueueIndex = qIdx;
+
+      if (entry.side === "party") {
+        const partyIdx = exploreRun.party.findIndex(m => m.id === unit.id);
+        if (partyIdx === -1) continue;
+
+        if ((unit.stunTurns || 0) > 0) {
+          unit.stunTurns -= 1;
+          addCombatLog(`💫 <strong>${unit.name}</strong> está atordoado/cego e perdeu este turno!`);
+          applyEndOfTurnEffectsForPartyMember(unit);
+          if (checkCombatEndConditions()) return;
+          continue;
+        }
+
+        combat.activePartyIndex = partyIdx;
+        combat.pendingTargetAction = null;
+        renderRunPartyHud();
+        renderCombatRoom();
+        return;
+      }
+
+      // Turno de um inimigo / chefe
+      combat.activePartyIndex = -1;
+      executeSingleEnemyTurn(unit, combat);
+      if (checkCombatEndConditions()) return;
+    }
   }
 
   function finishCurrentPlayerMemberTurn() {
@@ -240,95 +409,122 @@
     applyEndOfTurnEffectsForPartyMember(currentMember);
 
     if (checkCombatEndConditions()) return;
-    advanceToNextValidPlayerTurn(combat.activePartyIndex + 1);
+    processNextTurnInQueue();
   }
 
-  function executeEnemiesTurn() {
-    const combat = exploreRun.combat;
-    if (!combat || checkCombatEndConditions()) return;
+  function executeSingleEnemyTurn(enemy, combat) {
+    if (!enemy || enemy.hp <= 0 || !combat) return;
 
-    for (const enemy of combat.enemies) {
-      if (enemy.hp <= 0) continue;
-
-      // Verifica selamento por Mafuba
-      if ((enemy.mafubaTurns || 0) > 0) {
-        enemy.mafubaTurns -= 1;
-        if (enemy.mafubaTurns > 0) {
-          addCombatLog(`🏺 <strong>${enemy.name}</strong> continua selado pelo Mafuba (${enemy.mafubaTurns} turno(s) restante(s)).`);
-          continue;
-        } else {
-          addCombatLog(`💥 <strong>${enemy.name}</strong> conseguiu escapar do Mafuba e voltou ao combate!`);
-        }
-      }
-
-      // Verifica atordoamento (Taiyoken / Paralysis)
-      if ((enemy.stunTurns || 0) > 0) {
-        enemy.stunTurns -= 1;
-        addCombatLog(`💫 <strong>${enemy.name}</strong> está cego/paralisado e perdeu o turno!`);
-        continue;
-      }
-
-      const livingTargets = exploreRun.party.filter(m => m.hp > 0);
-      if (!livingTargets.length) break;
-
-      // Verifica se o inimigo/chefe pode ativar alguma transformação equipada (ex.: Oozaru sob Lua Artificial)
-      tryActivateEnemyTransformation(enemy, combat);
-
-      const enemyDerived = getCombatantDerived(enemy);
-      const usableTechs = (enemy.techniques || [])
-        .map(id => TECHNIQUES_DB[id])
-        .filter(t => t && t.type !== "passive" && enemy.ki >= t.kiCost);
-
-      // IA do inimigo: 65% de chance de usar técnica se tiver KI suficiente, senão Ataque Básico
-      const chosenTech = usableTechs.length > 0 && Math.random() < 0.65
-        ? usableTechs[Math.floor(Math.random() * usableTechs.length)]
-        : null;
-
-      if (!chosenTech) {
-        const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
-        const dmg = Math.max(1, Math.round(enemyDerived.damage));
-        target.hp = Math.max(0, target.hp - dmg);
-        addCombatLog(`👊 <strong>${enemy.name}</strong> atacou <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong>!`);
-      } else if (chosenTech.id === "self_destruct") {
-        const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
-        const dmg = Math.max(1, Math.round(enemy.hp * 0.7));
-        enemy.ki = Math.max(0, enemy.ki - chosenTech.kiCost);
-        enemy.hp = 0;
-        target.hp = Math.max(0, target.hp - dmg);
-        addCombatLog(`💥 <strong>${enemy.name}</strong> usou <strong>Self Destruct</strong> em <strong>${target.name}</strong>, causando <strong>${dmg} de dano</strong> (70% do seu HP) e se autodestruindo!`);
-      } else if (chosenTech.id === "ki_barrage") {
-        enemy.ki = Math.max(0, enemy.ki - chosenTech.kiCost);
-        const hitDmg = Math.max(1, Math.round(enemyDerived.damage * 0.5));
-        let totalDmg = 0;
-        for (let h = 0; h < (chosenTech.hits || 6); h++) {
-          const aliveNow = exploreRun.party.filter(m => m.hp > 0);
-          if (!aliveNow.length) break;
-          const rndTarget = aliveNow[Math.floor(Math.random() * aliveNow.length)];
-          rndTarget.hp = Math.max(0, rndTarget.hp - hitDmg);
-          totalDmg += hitDmg;
-        }
-        addCombatLog(`🔥 <strong>${enemy.name}</strong> disparou <strong>Ki Barrage</strong> (6 esferas) causando <strong>${totalDmg} de dano total</strong> na equipe!`);
-      } else if (chosenTech.id === "energy_wave" || chosenTech.id === "kamehameha" || chosenTech.id === "supernova") {
-        enemy.ki = Math.max(0, enemy.ki - chosenTech.kiCost);
-        const waveDmg = Math.max(1, Math.round(enemyDerived.damage * chosenTech.damageMult));
-        livingTargets.forEach(t => {
-          t.hp = Math.max(0, t.hp - waveDmg);
-        });
-        addCombatLog(`🌊 <strong>${enemy.name}</strong> lançou <strong>${chosenTech.name}</strong> atingindo toda a linha por <strong>${waveDmg} de dano</strong> cada!`);
+    // Verifica selamento por Mafuba
+    if ((enemy.mafubaTurns || 0) > 0) {
+      enemy.mafubaTurns -= 1;
+      if (enemy.mafubaTurns > 0) {
+        addCombatLog(`🏺 <strong>${enemy.name}</strong> continua selado pelo Mafuba (${enemy.mafubaTurns} turno(s) restante(s)).`);
+        return;
       } else {
-        const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
-        enemy.ki = Math.max(0, enemy.ki - chosenTech.kiCost);
-        const dmg = Math.max(1, Math.round(enemyDerived.damage * (chosenTech.damageMult || 1)));
-        target.hp = Math.max(0, target.hp - dmg);
-        addCombatLog(`⚡ <strong>${enemy.name}</strong> usou <strong>${chosenTech.name}</strong> em <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong>!`);
+        addCombatLog(`💥 <strong>${enemy.name}</strong> conseguiu escapar do Mafuba e voltou ao combate!`);
       }
-
-      applyEndOfTurnEffectsForEnemy(enemy);
-      if (checkCombatEndConditions()) return;
     }
 
-    combat.round += 1;
-    advanceToNextValidPlayerTurn(0);
+    // Verifica atordoamento (Taiyoken / Paralysis)
+    if ((enemy.stunTurns || 0) > 0) {
+      enemy.stunTurns -= 1;
+      addCombatLog(`💫 <strong>${enemy.name}</strong> está cego/paralisado e perdeu o turno!`);
+      applyEndOfTurnEffectsForEnemy(enemy);
+      return;
+    }
+
+    const livingTargets = exploreRun.party.filter(m => m.hp > 0);
+    if (!livingTargets.length) return;
+
+    // Verifica se o inimigo/chefe pode ativar alguma transformação equipada (ex.: Oozaru sob Lua Artificial)
+    tryActivateEnemyTransformation(enemy, combat);
+
+    // IA do inimigo/chefe pode optar por Block se não estiver exausto (<= 10% Stamina)
+    const blockCost = getBlockStaminaCost(enemy);
+    const canBlock = !isUnitExhausted(enemy) && (enemy.stamina || 0) >= blockCost;
+    const blockChance = enemy.hp < enemy.maxHp * 0.5 ? 0.25 : 0.15;
+    if (canBlock && Math.random() < blockChance) {
+      enemy.stamina = Math.max(0, enemy.stamina - blockCost);
+      enemy.isBlocking = true;
+      addCombatLog(`🛡️ <strong>${enemy.name}</strong> usou <strong>Block</strong> (-${blockCost} Stam • dano reduzido pela metade até o próximo turno)!`);
+      applyEndOfTurnEffectsForEnemy(enemy);
+      return;
+    }
+
+    const enemyDerived = getCombatantDerived(enemy);
+    const usableTechs = (enemy.techniques || [])
+      .map(id => TECHNIQUES_DB[id])
+      .filter(t => t && t.type !== "passive" && enemy.ki >= getEffectiveSkillKiCost(enemy, t.kiCost));
+
+    // IA do inimigo: 65% de chance de usar técnica se tiver KI suficiente, senão Ataque Básico
+    const chosenTech = usableTechs.length > 0 && Math.random() < 0.65
+      ? usableTechs[Math.floor(Math.random() * usableTechs.length)]
+      : null;
+
+    if (!chosenTech) {
+      const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
+      const res = applyAttackDamage(target, enemyDerived.damage, { attackKind: "physical" });
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${target.name}</strong> se esquivou do ataque de <strong>${enemy.name}</strong>! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`👊 <strong>${enemy.name}</strong> atacou <strong>${target.name}</strong> causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)}!`);
+      }
+    } else if (chosenTech.id === "self_destruct") {
+      const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
+      const kiCost = getEffectiveSkillKiCost(enemy, chosenTech.kiCost);
+      const rawDmg = Math.max(1, Math.round(enemy.hp * 0.7));
+      enemy.ki = Math.max(0, enemy.ki - kiCost);
+      enemy.hp = 0;
+      const res = applyAttackDamage(target, rawDmg, { attackKind: "ki" });
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${enemy.name}</strong> se autodestruiu com <strong>Self Destruct</strong>, mas <strong>${target.name}</strong> se esquivou! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`💥 <strong>${enemy.name}</strong> usou <strong>Self Destruct</strong> em <strong>${target.name}</strong>, causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)} e se autodestruindo!`);
+      }
+    } else if (chosenTech.id === "ki_barrage") {
+      const kiCost = getEffectiveSkillKiCost(enemy, chosenTech.kiCost);
+      enemy.ki = Math.max(0, enemy.ki - kiCost);
+      const hitDmg = Math.max(1, enemyDerived.damage * 0.5);
+      let totalDmg = 0;
+      let dodgedCount = 0;
+      for (let h = 0; h < (chosenTech.hits || 6); h++) {
+        const aliveNow = exploreRun.party.filter(m => m.hp > 0);
+        if (!aliveNow.length) break;
+        const rndTarget = aliveNow[Math.floor(Math.random() * aliveNow.length)];
+        const res = applyAttackDamage(rndTarget, hitDmg, { attackKind: "ki" });
+        if (res.dodged) dodgedCount++;
+        else totalDmg += res.damage;
+      }
+      const dodgeNote = dodgedCount > 0 ? ` (${dodgedCount} esquiva(s))` : "";
+      addCombatLog(`🔥 <strong>${enemy.name}</strong> disparou <strong>Ki Barrage</strong> (6 esferas) causando <strong>${totalDmg} de dano total</strong> na equipe${dodgeNote}!`);
+    } else if (chosenTech.id === "energy_wave" || chosenTech.id === "kamehameha" || chosenTech.id === "supernova") {
+      const kiCost = getEffectiveSkillKiCost(enemy, chosenTech.kiCost);
+      enemy.ki = Math.max(0, enemy.ki - kiCost);
+      const waveDmg = Math.max(1, enemyDerived.damage * chosenTech.damageMult);
+      const hitSummaries = livingTargets.map(t => {
+        const res = applyAttackDamage(t, waveDmg, { attackKind: "ki" });
+        if (res.dodged) return `${t.name}: 💨 esquivou (-${res.dodgeCost} Stam)`;
+        return `${t.name}: ${res.damage} dano${formatDamageModifiersNote(res)}`;
+      });
+      addCombatLog(`🌊 <strong>${enemy.name}</strong> lançou <strong>${chosenTech.name}</strong>! (${hitSummaries.join(" | ")})`);
+    } else {
+      const target = livingTargets[Math.floor(Math.random() * livingTargets.length)];
+      const kiCost = getEffectiveSkillKiCost(enemy, chosenTech.kiCost);
+      enemy.ki = Math.max(0, enemy.ki - kiCost);
+      const rawDmg = Math.max(1, enemyDerived.damage * (chosenTech.damageMult || 1));
+      const res = applyAttackDamage(target, rawDmg, {
+        attackKind: "ki",
+        unblockable: Boolean(chosenTech.unblockable)
+      });
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${target.name}</strong> se esquivou de <strong>${chosenTech.name}</strong> de <strong>${enemy.name}</strong>! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`⚡ <strong>${enemy.name}</strong> usou <strong>${chosenTech.name}</strong> em <strong>${target.name}</strong> causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)}!`);
+      }
+    }
+
+    applyEndOfTurnEffectsForEnemy(enemy);
   }
 
   function isPermanentFormSuperseded(currentTfId, targetTfId) {
@@ -426,7 +622,20 @@
     if (!actor || actor.hp <= 0) return;
 
     const derived = getCombatantDerived(actor);
-    const hasKiControl = (actor.techniques || []).includes("ki_control");
+
+    if (actionType === "block") {
+      const blockCost = getBlockStaminaCost(actor);
+      if (isUnitExhausted(actor) || (actor.stamina || 0) < blockCost) {
+        addCombatLog(`⚠️ <strong>${actor.name}</strong> está exausto (≤10% Stamina) e não pode usar <strong>Block</strong>!`);
+        renderCombatRoom();
+        return;
+      }
+      actor.stamina = Math.max(0, actor.stamina - blockCost);
+      actor.isBlocking = true;
+      addCombatLog(`🛡️ <strong>${actor.name}</strong> assumiu postura de <strong>Block</strong> (-${blockCost} Stam • dano reduzido pela metade até o próximo turno)!`);
+      finishCurrentPlayerMemberTurn();
+      return;
+    }
 
     if (actionType === "charge") {
       const kiGain = Math.max(1, Math.round(actor.maxKi * 0.2));
@@ -453,9 +662,7 @@
       const tech = TECHNIQUES_DB[techId];
       if (!tech || tech.type === "passive") return;
 
-      const finalKiCost = hasKiControl && tech.kiCost > 0
-        ? Math.ceil(tech.kiCost * 0.9)
-        : tech.kiCost;
+      const finalKiCost = getEffectiveSkillKiCost(actor, tech.kiCost);
 
       if (actor.ki < finalKiCost) {
         addCombatLog(`⚠️ <strong>${actor.name}</strong> não tem KI suficiente para ${tech.name} (${finalKiCost} KI).`);
@@ -474,28 +681,33 @@
 
       if (tech.id === "ki_barrage") {
         actor.ki -= finalKiCost;
-        const hitDmg = Math.max(1, Math.round(derived.damage * 0.5));
+        const hitDmg = Math.max(1, derived.damage * 0.5);
         let totalDmg = 0;
+        let dodgedCount = 0;
         for (let i = 0; i < (tech.hits || 6); i++) {
           const targets = combat.enemies.filter(e => !isEnemyOutOfAction(e));
           if (!targets.length) break;
           const t = targets[Math.floor(Math.random() * targets.length)];
-          t.hp = Math.max(0, t.hp - hitDmg);
-          totalDmg += hitDmg;
+          const res = applyAttackDamage(t, hitDmg, { attackKind: "ki" });
+          if (res.dodged) dodgedCount++;
+          else totalDmg += res.damage;
         }
-        addCombatLog(`🔥 <strong>${actor.name}</strong> disparou <strong>Ki Barrage</strong> (6 esferas) causando <strong>${totalDmg} de dano total</strong>!`);
+        const dodgeNote = dodgedCount > 0 ? ` (${dodgedCount} esquiva(s))` : "";
+        addCombatLog(`🔥 <strong>${actor.name}</strong> disparou <strong>Ki Barrage</strong> (6 esferas) causando <strong>${totalDmg} de dano total</strong>${dodgeNote}!`);
         finishCurrentPlayerMemberTurn();
         return;
       }
 
       if (tech.id === "energy_wave" || tech.id === "kamehameha" || tech.id === "supernova") {
         actor.ki -= finalKiCost;
-        const dmg = Math.max(1, Math.round(derived.damage * tech.damageMult));
+        const dmg = Math.max(1, derived.damage * tech.damageMult);
         const targets = combat.enemies.filter(e => !isEnemyOutOfAction(e));
-        targets.forEach(t => {
-          t.hp = Math.max(0, t.hp - dmg);
+        const hitSummaries = targets.map(t => {
+          const res = applyAttackDamage(t, dmg, { attackKind: "ki" });
+          if (res.dodged) return `${t.name}: 💨 esquivou (-${res.dodgeCost} Stam)`;
+          return `${t.name}: ${res.damage} dano${formatDamageModifiersNote(res)}`;
         });
-        addCombatLog(`🌊 <strong>${actor.name}</strong> lançou <strong>${tech.name}</strong> atingindo todos os inimigos por <strong>${dmg} de dano</strong>!`);
+        addCombatLog(`🌊 <strong>${actor.name}</strong> lançou <strong>${tech.name}</strong>! (${hitSummaries.join(" | ")})`);
         finishCurrentPlayerMemberTurn();
         return;
       }
@@ -536,8 +748,7 @@
     const tech = TECHNIQUES_DB[techId];
     if (!actor || !target || !tech) return;
 
-    const hasKiControl = (actor.techniques || []).includes("ki_control");
-    const finalKiCost = hasKiControl ? Math.ceil(tech.kiCost * 0.9) : tech.kiCost;
+    const finalKiCost = getEffectiveSkillKiCost(actor, tech.kiCost);
     if (actor.ki < finalKiCost) return;
 
     actor.ki -= finalKiCost;
@@ -557,13 +768,15 @@
     if (!actor || !target || isEnemyOutOfAction(target)) return;
 
     const derived = getCombatantDerived(actor);
-    const hasKiControl = (actor.techniques || []).includes("ki_control");
     combat.pendingTargetAction = null;
 
     if (actionType === "basic") {
-      const dmg = Math.max(1, Math.round(derived.damage));
-      target.hp = Math.max(0, target.hp - dmg);
-      addCombatLog(`👊 <strong>${actor.name}</strong> atacou <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong>.`);
+      const res = applyAttackDamage(target, derived.damage, { attackKind: "physical" });
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${target.name}</strong> se esquivou do ataque de <strong>${actor.name}</strong>! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`👊 <strong>${actor.name}</strong> atacou <strong>${target.name}</strong> causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)}.`);
+      }
       finishCurrentPlayerMemberTurn();
       return;
     }
@@ -571,9 +784,7 @@
     const tech = TECHNIQUES_DB[techId];
     if (!tech) return;
 
-    const finalKiCost = hasKiControl && tech.kiCost > 0
-      ? Math.ceil(tech.kiCost * 0.9)
-      : tech.kiCost;
+    const finalKiCost = getEffectiveSkillKiCost(actor, tech.kiCost);
     if (actor.ki < finalKiCost) return;
 
     actor.ki -= finalKiCost;
@@ -592,15 +803,26 @@
         addCombatLog(`⚠️ <strong>${actor.name}</strong> usou <strong>Mafuba</strong> (perdeu ${hpCost} HP), mas a Stamina de <strong>${target.name}</strong> (${target.stamina}) resistiu ao selamento!`);
       }
     } else if (tech.id === "self_destruct") {
-      const dmg = Math.max(1, Math.round(actor.hp * 0.7));
+      const rawDmg = Math.max(1, Math.round(actor.hp * 0.7));
       actor.hp = 0;
-      target.hp = Math.max(0, target.hp - dmg);
-      addCombatLog(`💥 <strong>${actor.name}</strong> usou <strong>Self Destruct</strong> em <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong> e caiu em combate!`);
+      const res = applyAttackDamage(target, rawDmg, { attackKind: "ki" });
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${actor.name}</strong> usou <strong>Self Destruct</strong> e caiu em combate, mas <strong>${target.name}</strong> se esquivou! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`💥 <strong>${actor.name}</strong> usou <strong>Self Destruct</strong> em <strong>${target.name}</strong> causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)} e caiu em combate!`);
+      }
     } else {
-      const dmg = Math.max(1, Math.round(derived.damage * (tech.damageMult || 1)));
-      target.hp = Math.max(0, target.hp - dmg);
+      const rawDmg = Math.max(1, derived.damage * (tech.damageMult || 1));
+      const res = applyAttackDamage(target, rawDmg, {
+        attackKind: "ki",
+        unblockable: Boolean(tech.unblockable)
+      });
       const extraNote = tech.unblockable ? " (Indefensável)" : "";
-      addCombatLog(`⚡ <strong>${actor.name}</strong> acertou <strong>${tech.name}</strong>${extraNote} em <strong>${target.name}</strong> causando <strong>${dmg} de dano</strong>!`);
+      if (res.dodged) {
+        addCombatLog(`💨 <strong>${target.name}</strong> se esquivou de <strong>${tech.name}</strong> de <strong>${actor.name}</strong>! (0 dano • -${res.dodgeCost} Stam)`);
+      } else {
+        addCombatLog(`⚡ <strong>${actor.name}</strong> acertou <strong>${tech.name}</strong>${extraNote} em <strong>${target.name}</strong> causando <strong>${res.damage} de dano</strong>${formatDamageModifiersNote(res)}!`);
+      }
     }
 
     finishCurrentPlayerMemberTurn();
@@ -729,8 +951,7 @@
     const effectBox = document.getElementById("room-effect-box");
     if (!combat || !effectBox) return;
 
-    const actor = exploreRun.party[combat.activePartyIndex];
-    const hasKiControl = actor && (actor.techniques || []).includes("ki_control");
+    const actor = combat.activePartyIndex >= 0 ? exploreRun.party[combat.activePartyIndex] : null;
     const actorDerived = actor ? getCombatantDerived(actor) : null;
 
     const enemiesHtml = combat.enemies.map(enemy => {
@@ -747,6 +968,8 @@
       if (enemy.isBoss) statusTags.push(`<span class="skill-tag dmg">👑 CHEFE</span>`);
       if (activeTf) statusTags.push(`<span class="skill-tag passive">🔥 ${activeTf.name} (${activeTf.totalMultiplier}x)</span>`);
       if (enemy.hp <= 0) statusTags.push(`<span class="skill-tag dmg">Derrotado</span>`);
+      if (enemy.hp > 0 && enemy.isBlocking) statusTags.push(`<span class="skill-tag ki">🛡️ Block (-50% dano)</span>`);
+      if (enemy.hp > 0 && isUnitExhausted(enemy)) statusTags.push(`<span class="skill-tag dmg">🥵 Exausto (≤10% Stam)</span>`);
       if (isSealed) statusTags.push(`<span class="skill-tag passive">Selado (Mafuba: ${enemy.mafubaTurns}t)</span>`);
       if ((enemy.stunTurns || 0) > 0 && enemy.hp > 0) statusTags.push(`<span class="skill-tag ki">Atordoado (${enemy.stunTurns}t)</span>`);
 
@@ -851,13 +1074,17 @@
           `;
         }
       } else {
+        const actorExhausted = isUnitExhausted(actor);
+        const blockCost = getBlockStaminaCost(actor);
+        const blockDisabled = actorExhausted || (actor.stamina || 0) < blockCost;
+
         const activeTechs = (actor.techniques || [])
           .map(id => TECHNIQUES_DB[id])
           .filter(t => t && t.type !== "passive");
 
         const techBtnsHtml = activeTechs.length
           ? activeTechs.map(t => {
-              const cost = hasKiControl && t.kiCost > 0 ? Math.ceil(t.kiCost * 0.9) : t.kiCost;
+              const cost = getEffectiveSkillKiCost(actor, t.kiCost);
               const disabled = actor.ki < cost;
               return `
                 <button type="button" class="btn btn-secondary btn-sm" ${disabled ? "disabled" : ""} onclick="selectPlayerCombatAction('tech', '${t.id}')">
@@ -904,18 +1131,26 @@
           `;
         }
 
+        const exhaustedWarnHtml = actorExhausted
+          ? `<div class="combat-exhausted-warn">🥵 <strong>Exausto (≤10% Stamina):</strong> Block indisponível, +10% de dano recebido e habilidades custam +10% de KI.</div>`
+          : "";
+
         controlsHtml = `
           <div class="combat-controls-box">
             <div class="combat-controls-title">
               <span>Turno de: <strong>${actor.name}</strong> (${TRANSFORMATIONS_DB[actor.activeTransform || "base"].name})</span>
               <small class="hint">Dano Base: ${formatNum(actorDerived.damage, 1)}</small>
             </div>
+            ${exhaustedWarnHtml}
 
             <div class="combat-action-group">
               <span class="combat-group-label">Ações Básicas</span>
               <div class="combat-btn-row">
                 <button type="button" class="btn btn-primary btn-sm" onclick="selectPlayerCombatAction('basic')">
                   👊 Ataque Básico (${formatNum(actorDerived.damage, 1)} Dano • 0 KI)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" ${blockDisabled ? "disabled" : ""} onclick="selectPlayerCombatAction('block')">
+                  ${blockDisabled ? "🛡️ Block (Exausto ≤10% Stam)" : `🛡️ Block (-${blockCost} Stam • -50% dano)`}
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="selectPlayerCombatAction('charge')">
                   ✨ Concentrar KI (+20% KI & +20% Stam)
@@ -934,6 +1169,26 @@
       }
     }
 
+    let initiativeBarHtml = "";
+    if (combat.outcome === "ongoing" && (combat.turnQueue || []).length) {
+      const chips = combat.turnQueue.map((entry, idx) => {
+        const unit = resolveQueueUnit(entry, combat);
+        if (!unit || unit.hp <= 0) return "";
+        const isCurrent = idx === combat.activeQueueIndex;
+        const acted = combat.activeQueueIndex >= 0 && idx < combat.activeQueueIndex;
+        return `<span class="init-chip ${entry.side} ${isCurrent ? "active" : ""} ${acted ? "acted" : ""}">${entry.name} (${formatNum(entry.staminaStat, 1)})</span>`;
+      }).filter(Boolean).join(" › ");
+
+      if (chips) {
+        initiativeBarHtml = `
+          <div class="combat-initiative-bar">
+            <span class="combat-initiative-label">Ordem (Stamina):</span>
+            ${chips}
+          </div>
+        `;
+      }
+    }
+
     const logsHtml = combat.logs.map(entry => `<div class="combat-log-entry">${entry}</div>`).join("");
 
     effectBox.className = "room-effect-box combat-mode";
@@ -942,6 +1197,7 @@
         <span class="combat-turn-pill">RODADA ${combat.round}</span>
         <span>${combat.artificialMoon ? "🌕 Lua Artificial Ativa (Oozaru liberado)" : "☀️ Céu Diurno"}</span>
       </div>
+      ${initiativeBarHtml}
       <div class="enemies-grid">${enemiesHtml}</div>
       ${controlsHtml}
       <div class="combat-log-box">${logsHtml}</div>
