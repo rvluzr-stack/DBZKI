@@ -120,8 +120,8 @@
         exploreRun.mentorReplaceTarget.skillId === techId;
 
       const finalKiCost = hasKiControl && tech.kiCost > 0
-        ? formatNum(tech.kiCost * 0.9, 1)
-        : tech.kiCost;
+        ? Math.round(tech.kiCost * 0.9)
+        : Math.round(tech.kiCost);
 
       const tags = [
         `<span class="skill-tag zeni">🪙 Custo: ${cost} Zeni</span>`

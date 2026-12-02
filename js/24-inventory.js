@@ -17,8 +17,9 @@
     exploreRun.inventory[slotIndex] = null;
     exploreRun.activeUseSlot = null;
 
+    const effectSummary = item.useSummary || "Efeito aplicado";
     document.getElementById("inventory-feedback").textContent =
-      `✓ ${item.name} usada em ${member.name}! (HP, KI e Stamina 100%)`;
+      `✓ ${item.name} usada em ${member.name}! (${effectSummary})`;
 
     if (exploreRun.currentEventType === "items" && !exploreRun.roomResolved && exploreRun.pendingItemId) {
       exploreRun.pendingItemSwapMode = false;
@@ -27,7 +28,7 @@
 
     // Se estiver em combate ativo, consome o turno do personagem ativo
     if (exploreRun.combat && exploreRun.combat.outcome === "ongoing") {
-      addCombatLog(`🎒 <strong>${item.name}</strong> usada em <strong>${member.name}</strong> (HP, KI e Stamina 100%).`);
+      addCombatLog(`🎒 <strong>${item.name}</strong> usada em <strong>${member.name}</strong> (${effectSummary}).`);
       renderRunPartyHud();
       renderRunInventoryHud();
       finishCurrentPlayerMemberTurn();
@@ -74,10 +75,12 @@
         `;
       }
 
+      const rarityHtml = item.rarity ? `${renderRarityBadgeHtml(item.rarity)} ` : "";
+
       return `
         <div class="inv-slot-card filled">
           <div class="inv-slot-top">
-            <strong>#${idx + 1} • ${item.name}</strong>
+            <strong>#${idx + 1} • ${rarityHtml}${item.name}</strong>
             <button type="button" class="btn btn-secondary btn-sm" ${combatBlocked ? "disabled" : ""} onclick="toggleUseInventorySlot(${idx})">
               ${isSelectingTarget ? "Cancelar" : "Usar"}
             </button>
@@ -118,6 +121,17 @@
   function renderRunPartyHud() {
     renderRunZeniHud();
 
+    const totalPts = typeof getPartyTotalAvailablePoints === "function"
+      ? getPartyTotalAvailablePoints()
+      : 0;
+    const sheetBtn = document.getElementById("btn-open-party-sheet");
+    if (sheetBtn) {
+      sheetBtn.textContent = totalPts > 0
+        ? `📋 Ficha da Party (+${totalPts} pts)`
+        : "📋 Ficha da Party";
+      sheetBtn.classList.toggle("has-points", totalPts > 0);
+    }
+
     const grid = document.getElementById("run-party-grid");
     const activeTurnIdx =
       exploreRun.combat && exploreRun.combat.outcome === "ongoing"
@@ -137,11 +151,14 @@
       const xpVal = m.xp || 0;
       const xpPct = Math.max(0, Math.min(100, (xpVal / xpPerLv) * 100));
       const isTurn = idx === activeTurnIdx && m.hp > 0;
+      const memberPts = typeof getPartyMemberPointsLeft === "function"
+        ? getPartyMemberPointsLeft(m)
+        : (m.pointsLeft || 0);
 
       const lvBadgeHtml = m.isLeader
         ? `<span class="pill">LV ${m.level}</span>`
         : `
-          <div class="enemy-lv-controls">
+          <div class="enemy-lv-controls" onclick="event.stopPropagation()">
             <button type="button" class="enemy-lv-btn" ${m.level <= (m.minLevel || 1) ? "disabled" : ""} onclick="adjustPartyAllyLevelForTest('${m.id}', -1)">-1 LV</button>
             <span class="pill">LV ${m.level}</span>
             <button type="button" class="enemy-lv-btn" onclick="adjustPartyAllyLevelForTest('${m.id}', 1)">+1 LV</button>
@@ -157,6 +174,9 @@
         : "";
 
       const statusBadges = [];
+      if (memberPts > 0) {
+        statusBadges.push(`<span class="party-points-pill">✨ +${memberPts} pts</span>`);
+      }
       if (m.hp > 0 && m.isBlocking) {
         statusBadges.push(`<span class="skill-tag ki">🛡️ Block (-50% dano)</span>`);
       }
@@ -168,7 +188,14 @@
         : "";
 
       return `
-        <div class="party-slot-card ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}">
+        <div
+          class="party-slot-card clickable ${m.isLeader ? "leader" : ""} ${isTurn ? "active-turn" : ""} ${m.hp <= 0 ? "ko" : ""}"
+          role="button"
+          tabindex="0"
+          title="Abrir ficha detalhada de ${m.name}"
+          onclick="openPartySheetModal('${m.id}')"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPartySheetModal('${m.id}');}"
+        >
           <div class="party-slot-top">
             <strong>${rarityBadgeHtml}${m.name}${m.activeTransform && m.activeTransform !== "base" ? ` (${TRANSFORMATIONS_DB[m.activeTransform].name})` : ""}</strong>
             ${lvBadgeHtml}
@@ -198,4 +225,8 @@
         </div>
       `;
     }).join("");
+
+    if (exploreRun.partySheetOpen && typeof renderPartySheetModal === "function") {
+      renderPartySheetModal();
+    }
   }

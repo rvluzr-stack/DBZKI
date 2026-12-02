@@ -4,41 +4,17 @@
   function scaleAllyUnitLevel(unit, delta, keepFullBars = false) {
     if (!unit) return null;
 
-    const raceCfg = NPC_RACE_CONFIG[unit.race] || RACE_CONFIG[unit.race] || { pointsPerLevel: 1 };
-    const ptsPerLv = raceCfg.pointsPerLevel || 1;
+    const raceCfg = NPC_RACE_CONFIG[unit.race] || RACE_CONFIG[unit.race] || { pointsPerLevel: 2 };
+    const ptsPerLv = raceCfg.pointsPerLevel || 2;
     const minLv = unit.minLevel || 1;
-    const keys = ["bp", "stamina", "ki"];
-
-    const oldMaxHp = Math.max(1, unit.maxHp);
-    const oldMaxKi = Math.max(1, unit.maxKi);
-    const oldMaxStam = Math.max(1, unit.maxStamina);
-
-    let gainedThisLv = [];
 
     if (delta > 0) {
       unit.level += 1;
-      for (let p = 0; p < ptsPerLv; p++) {
-        const chosenStat = keys[Math.floor(Math.random() * keys.length)];
-        unit.baseStats[chosenStat] += 1;
-        gainedThisLv.push(chosenStat);
-      }
-      unit.levelAllocations = unit.levelAllocations || [];
-      unit.levelAllocations.push(gainedThisLv);
+      unit.pointsLeft = (unit.pointsLeft || 0) + ptsPerLv;
     } else if (delta < 0) {
       if (unit.level <= minLv) return null;
       unit.level -= 1;
-
-      const lastAlloc = (unit.levelAllocations && unit.levelAllocations.pop()) || [];
-      if (lastAlloc.length > 0) {
-        lastAlloc.forEach(statKey => {
-          unit.baseStats[statKey] = Math.max(unit.minBaseStats?.[statKey] || 1, unit.baseStats[statKey] - 1);
-        });
-      } else {
-        for (let p = 0; p < ptsPerLv; p++) {
-          const fallbackStat = keys[p % 3];
-          unit.baseStats[fallbackStat] = Math.max(unit.minBaseStats?.[fallbackStat] || 1, unit.baseStats[fallbackStat] - 1);
-        }
-      }
+      unit.pointsLeft = Math.max(0, (unit.pointsLeft || 0) - ptsPerLv);
     } else {
       return null;
     }
@@ -46,30 +22,23 @@
     unit.bp = unit.baseStats.bp;
     unit.xpPerLevel = getXpRequiredForLevel(unit.race, unit.level);
 
-    const newDerived = calculateDerivedStats(
-      unit.baseStats,
-      unit.activeTransform || "base",
-      unit.techniques || []
-    );
-    unit.maxHp = Math.round(newDerived.hp);
-    unit.maxKi = Math.round(newDerived.kiBar);
-    unit.maxStamina = Math.round(newDerived.staminaBar);
-
     if (keepFullBars) {
+      const newDerived = calculateDerivedStats(
+        unit.baseStats,
+        unit.activeTransform || "base",
+        unit.techniques || []
+      );
+      unit.maxHp = Math.round(newDerived.hp);
+      unit.maxKi = Math.round(newDerived.kiBar);
+      unit.maxStamina = Math.round(newDerived.staminaBar);
       unit.hp = unit.maxHp;
       unit.ki = unit.maxKi;
       unit.stamina = unit.maxStamina;
-    } else {
-      unit.hp = unit.hp > 0
-        ? Math.max(1, Math.min(unit.maxHp, Math.round((unit.hp / oldMaxHp) * unit.maxHp)))
-        : 0;
-      unit.ki = Math.max(0, Math.min(unit.maxKi, Math.round((unit.ki / oldMaxKi) * unit.maxKi)));
-      unit.stamina = Math.max(0, Math.min(unit.maxStamina, Math.round((unit.stamina / oldMaxStam) * unit.maxStamina)));
     }
 
     return {
       ptsPerLv,
-      gainedThisLv
+      gainedThisLv: []
     };
   }
 
@@ -81,8 +50,7 @@
     if (!result) return;
 
     if (delta > 0) {
-      const summary = result.gainedThisLv.map(s => s.toUpperCase()).join(", ");
-      exploreRun.allyLastTestNote = `🧪 [Teste] ${ally.name} subiu para LV ${ally.level} (+${result.ptsPerLv} pt(s) aleatório(s): ${summary}).`;
+      exploreRun.allyLastTestNote = `🧪 [Teste] ${ally.name} subiu para LV ${ally.level} (+${result.ptsPerLv} pt(s) livres para distribuir na Ficha da Party).`;
     } else {
       exploreRun.allyLastTestNote = `🧪 [Teste] ${ally.name} reduziu para LV ${ally.level}.`;
     }
@@ -104,8 +72,7 @@
 
     if (exploreRun.combat && exploreRun.combat.outcome === "ongoing") {
       if (delta > 0) {
-        const summary = result.gainedThisLv.map(s => s.toUpperCase()).join(", ");
-        addCombatLog(`🧪 [Teste] <strong>${member.name}</strong> subiu para <strong>LV ${member.level}</strong> (+${result.ptsPerLv} pt(s) aleatório(s): ${summary}).`);
+        addCombatLog(`🧪 [Teste] <strong>${member.name}</strong> subiu para <strong>LV ${member.level}</strong> (+${result.ptsPerLv} pt(s) livres na Ficha da Party).`);
       } else {
         addCombatLog(`🧪 [Teste] <strong>${member.name}</strong> reduziu para <strong>LV ${member.level}</strong>.`);
       }
@@ -156,7 +123,7 @@
           </div>
         </div>
         <div class="enemy-stats-mini">
-          Raça: ${ally.race} • BP ${ally.baseStats.bp} • STAM ${ally.baseStats.stamina} • KI ${ally.baseStats.ki} • Dano Base: ${formatNum(derived.damage, 1)}
+          Raça: ${ally.race} • BP ${ally.baseStats.bp} • STAM ${ally.baseStats.stamina} • KI ${ally.baseStats.ki} • Dano Base: ${Math.round(derived.damage)}${(ally.pointsLeft || 0) > 0 ? ` • +${ally.pointsLeft} pts livres` : ""}
         </div>
         <div class="party-bar-row">
           <div class="party-bar-labels"><span>HP</span><span>${ally.hp} / ${ally.maxHp}</span></div>

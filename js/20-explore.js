@@ -8,10 +8,14 @@
     draftCharacter.derived = calculateDerivedStats(draftCharacter.stats, "base", equippedTechIds);
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(draftCharacter)); } catch (e) {}
 
-    document.getElementById("explore-menu-char-badge").textContent =
+    const badgeText =
       `${draftCharacter.name} • LV ${draftCharacter.level} (BP ${draftCharacter.stats.bp}) • 🪙 ${draftCharacter.zeni || 0} Zeni`;
+    const menuBadge = document.getElementById("explore-menu-char-badge");
+    if (menuBadge) menuBadge.textContent = badgeText;
+    const stagesBadge = document.getElementById("explore-stages-char-badge");
+    if (stagesBadge) stagesBadge.textContent = badgeText;
 
-    renderExploreMenuStages();
+    renderExploreDifficultyMenu();
     showScreen("view-explore-menu");
   }
 
@@ -24,6 +28,73 @@
     }
   }
 
+  function openDifficultyStages(difficulty) {
+    if (!DIFFICULTY_META[difficulty]) return;
+    selectedExploreDifficulty = difficulty;
+
+    const stagesInDiff = EXPLORE_STAGES.filter(s => s.difficulty === difficulty);
+    if (stagesInDiff.length && !stagesInDiff.some(s => s.id === selectedStageId)) {
+      selectedStageId = stagesInDiff[0].id;
+    }
+
+    if (draftCharacter) {
+      const stagesBadge = document.getElementById("explore-stages-char-badge");
+      if (stagesBadge) {
+        stagesBadge.textContent =
+          `${draftCharacter.name} • LV ${draftCharacter.level} (BP ${draftCharacter.stats.bp}) • 🪙 ${draftCharacter.zeni || 0} Zeni`;
+      }
+    }
+
+    const titleEl = document.getElementById("explore-stages-title");
+    if (titleEl) {
+      titleEl.textContent = `Fases — Dificuldade ${difficulty}`;
+    }
+
+    renderExploreMenuStages();
+    showScreen("view-explore-stages");
+  }
+
+  function backToExploreDifficulties() {
+    renderExploreDifficultyMenu();
+    showScreen("view-explore-menu");
+  }
+
+  function renderExploreDifficultyMenu() {
+    const container = document.getElementById("difficulty-cards-container");
+    if (!container) return;
+
+    container.innerHTML = DIFFICULTY_ORDER.map(diffName => {
+      const meta = DIFFICULTY_META[diffName];
+      const stages = EXPLORE_STAGES.filter(s => s.difficulty === diffName);
+      const totalRooms = getStageTotalRooms(diffName);
+      const countText = stages.length === 1
+        ? "1 fase disponível"
+        : `${stages.length} fases disponíveis`;
+
+      return `
+        <button
+          type="button"
+          class="difficulty-select-card ${meta.diffClass}"
+          onclick="openDifficultyStages('${diffName}')"
+        >
+          <div class="difficulty-card-top">
+            <span class="diff-badge ${meta.diffClass}">${diffName}</span>
+            <span class="pill">${totalRooms} Salas</span>
+          </div>
+          <h3>Dificuldade ${diffName}</h3>
+          <p class="difficulty-card-desc">${meta.description}</p>
+          <div class="difficulty-card-meta">
+            <span>${meta.tagline}</span>
+          </div>
+          <div class="difficulty-card-footer">
+            <strong>${countText}</strong>
+            <span>Ver fases →</span>
+          </div>
+        </button>
+      `;
+    }).join("");
+  }
+
   function selectExploreStage(stageId) {
     selectedStageId = stageId;
     renderExploreMenuStages();
@@ -31,7 +102,20 @@
 
   function renderExploreMenuStages() {
     const listEl = document.getElementById("stages-list-container");
-    listEl.innerHTML = EXPLORE_STAGES.map(stage => {
+    const detailPanel = document.getElementById("stage-detail-panel");
+    if (!listEl || !detailPanel) return;
+
+    const stagesInDiff = EXPLORE_STAGES.filter(s => s.difficulty === selectedExploreDifficulty);
+    if (!stagesInDiff.length) {
+      listEl.innerHTML = `<p class="hint">Nenhuma fase cadastrada para a dificuldade ${selectedExploreDifficulty} ainda.</p>`;
+      return;
+    }
+
+    if (!stagesInDiff.some(s => s.id === selectedStageId)) {
+      selectedStageId = stagesInDiff[0].id;
+    }
+
+    listEl.innerHTML = stagesInDiff.map(stage => {
       const isSelected = stage.id === selectedStageId;
       return `
         <button type="button" class="stage-card ${isSelected ? "active" : ""}" onclick="selectExploreStage('${stage.id}')">
@@ -44,7 +128,7 @@
       `;
     }).join("");
 
-    const current = EXPLORE_STAGES.find(s => s.id === selectedStageId) || EXPLORE_STAGES[0];
+    const current = stagesInDiff.find(s => s.id === selectedStageId) || stagesInDiff[0];
     const diffBadge = document.getElementById("stage-detail-diff");
     diffBadge.textContent = current.difficulty;
     diffBadge.className = `diff-badge ${current.diffClass}`;
@@ -56,7 +140,7 @@
     document.getElementById("stage-structure-box").innerHTML = `
       <strong>Estrutura de Salas:</strong> ${current.totalRoomsText}. Ao avançar de sala, os 5 tipos de evento competem entre si conforme as chances abaixo.
       <div class="rarity-legend-row">
-        <span>Raridades (Inimigos & Aliados):</span>
+        <span>Raridades (Inimigos, Chefes, Aliados & Itens):</span>
         ${Object.values(RARITY_CONFIG).map(cfg => `<span class="rarity-badge ${cfg.cssClass}">${cfg.label} ${cfg.weight}%</span>`).join("")}
       </div>
     `;
@@ -109,6 +193,10 @@
     exploreRun.mentorSelectedMemberId = null;
     exploreRun.mentorReplaceTarget = null;
     exploreRun.mentorLastMessage = "";
+    exploreRun.partySheetOpen = false;
+    exploreRun.partySheetMemberId = "player";
+    exploreRun.partySheetSessionAdded = {};
+    exploreRun.partySheetFeedback = "";
     exploreRun.combat = null;
     exploreRun.roomResolved = true;
 
@@ -119,7 +207,11 @@
         isLeader: true,
         name: draftCharacter.name,
         race: draftCharacter.race,
+        aura: draftCharacter.aura || "Dourada intensa",
+        visuals: { ...(draftCharacter.visuals || {}) },
+        portraitUrl: draftCharacter.portraitUrl || "",
         level: draftCharacter.level,
+        pointsLeft: draftCharacter.pointsLeft || 0,
         xp: draftCharacter.xp || 0,
         xpPerLevel: getXpRequiredForLevel(draftCharacter.race, draftCharacter.level),
         baseStats: { ...draftCharacter.stats },
@@ -139,11 +231,13 @@
     ];
 
     document.getElementById("inventory-feedback").textContent = "";
+    if (typeof closePartySheetModal === "function") closePartySheetModal();
     showScreen("view-explore-run");
     enterRoom(1);
   }
 
   function exitRunToExploreMenu() {
+    if (typeof closePartySheetModal === "function") closePartySheetModal();
     goToExploreMenu();
   }
 
@@ -157,64 +251,52 @@
   }
 
   function rollStageItem(stage) {
+    const entries = getStagePoolEntries(stage, ITEMS_DB, "itemTable", "itemId");
+    const allowedIds = new Set(entries.map(e => e.itemId));
+
     try {
       const perchanceList = window[stage.perchanceItemList];
       if (perchanceList && perchanceList.selectOne) {
         const pickedRaw = perchanceList.selectOne.toString();
         const resolved = resolveItemByKey(pickedRaw);
-        if (resolved) return resolved;
+        if (resolved && (!allowedIds.size || allowedIds.has(resolved.id))) return resolved;
       }
     } catch (e) {}
 
-    const table = stage.itemTable || [{ itemId: "senzu_bean", weight: 100 }];
-    const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
-    let roll = Math.random() * totalWeight;
-
-    for (const entry of table) {
-      roll -= entry.weight;
-      if (roll <= 0) {
-        return ITEMS_DB[entry.itemId] || ITEMS_DB.senzu_bean;
-      }
-    }
-    return ITEMS_DB.senzu_bean;
+    return rollCandidateByRarity(entries, ITEMS_DB, "itemId", ITEMS_DB.senzu_bean);
   }
 
   function rollStageMentor(stage) {
+    const entries = getStagePoolEntries(stage, MENTORS_DB, "mentorTable", "mentorId");
+    const allowedIds = new Set(entries.map(e => e.mentorId));
+
     try {
       const perchanceList = window[stage.perchanceMentorList];
       if (perchanceList && perchanceList.selectOne) {
         const pickedRaw = perchanceList.selectOne.toString();
         const resolved = resolveMentorByKey(pickedRaw);
-        if (resolved) return resolved;
+        if (resolved && (!allowedIds.size || allowedIds.has(resolved.id))) return resolved;
       }
     } catch (e) {}
 
-    const table = stage.mentorTable || [{ mentorId: "mestre_kame", weight: 100 }];
-    const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
-    let roll = Math.random() * totalWeight;
-
-    for (const entry of table) {
-      roll -= entry.weight;
-      if (roll <= 0) {
-        return MENTORS_DB[entry.mentorId] || MENTORS_DB.mestre_kame;
-      }
-    }
-    return MENTORS_DB.mestre_kame;
+    return rollCandidateByRarity(entries, MENTORS_DB, "mentorId", MENTORS_DB.mestre_kame);
   }
 
   function rollStageEnemy(stage) {
+    const entries = getStagePoolEntries(stage, ENEMIES_DB, "enemyTable", "enemyId");
+    const allowedIds = new Set(entries.map(e => e.enemyId));
+
     const listName = stage.perchanceEnemyList;
     try {
       const perchanceList = window[listName];
       if (perchanceList && perchanceList.selectOne) {
         const pickedRaw = perchanceList.selectOne.toString();
         const resolved = resolveEnemyByKey(pickedRaw);
-        if (resolved) return resolved;
+        if (resolved && (!allowedIds.size || allowedIds.has(resolved.id))) return resolved;
       }
     } catch (e) {}
 
-    const table = stage.enemyTable || [{ enemyId: "saibaman" }];
-    return rollCandidateByRarity(table, ENEMIES_DB, "enemyId", ENEMIES_DB.saibaman);
+    return rollCandidateByRarity(entries, ENEMIES_DB, "enemyId", ENEMIES_DB.saibaman);
   }
 
   function getPartyAllyTemplateIds() {
@@ -227,17 +309,20 @@
 
   function getAvailableStageAllyEntries(stage) {
     const partyIds = getPartyAllyTemplateIds();
-    const table = (stage && stage.allyTable) || [{ allyId: "yamcha" }];
-    return table.filter(entry => {
-      const allyId = typeof entry === "string" ? entry : entry.allyId;
-      return Boolean(ALLIES_DB[allyId]) && !partyIds.has(allyId);
-    });
+    return getStagePoolEntries(
+      stage,
+      ALLIES_DB,
+      "allyTable",
+      "allyId",
+      ally => !partyIds.has(ally.id)
+    );
   }
 
   function rollStageAlly(stage) {
     const partyIds = getPartyAllyTemplateIds();
     const availableEntries = getAvailableStageAllyEntries(stage);
     if (!availableEntries.length) return null;
+    const allowedIds = new Set(availableEntries.map(e => e.allyId));
 
     const listName = stage.perchanceAllyList;
     try {
@@ -246,7 +331,7 @@
         for (let attempt = 0; attempt < 25; attempt++) {
           const pickedRaw = perchanceList.selectOne.toString();
           const resolved = resolveAllyByKey(pickedRaw);
-          if (resolved && !partyIds.has(resolved.id)) return resolved;
+          if (resolved && !partyIds.has(resolved.id) && allowedIds.has(resolved.id)) return resolved;
         }
       }
     } catch (e) {}
@@ -254,27 +339,41 @@
     return rollCandidateByRarity(availableEntries, ALLIES_DB, "allyId", null);
   }
 
-  function rollStageBoss(stage) {
+  function rollStageBoss(stage, roomNumber = 10) {
+    const targetTier = getBossTierForRoom(roomNumber);
+    let entries = getStagePoolEntries(
+      stage,
+      BOSSES_DB,
+      "bossTable",
+      "bossId",
+      boss => (boss.tier || 1) === targetTier
+    );
+
+    if (!entries.length) {
+      entries = getStagePoolEntries(
+        stage,
+        BOSSES_DB,
+        "bossTable",
+        "bossId",
+        boss => (boss.tier || 1) <= targetTier
+      );
+    }
+
+    if (!entries.length) {
+      entries = getStagePoolEntries(stage, BOSSES_DB, "bossTable", "bossId");
+    }
+
+    const allowedIds = new Set(entries.map(e => e.bossId));
     try {
       const perchanceList = window[stage.perchanceBossList];
       if (perchanceList && perchanceList.selectOne) {
         const pickedRaw = perchanceList.selectOne.toString();
         const resolved = resolveBossByKey(pickedRaw);
-        if (resolved) return resolved;
+        if (resolved && allowedIds.has(resolved.id)) return resolved;
       }
     } catch (e) {}
 
-    const table = stage.bossTable || [{ bossId: "raditz", weight: 100 }];
-    const totalWeight = table.reduce((sum, entry) => sum + entry.weight, 0);
-    let roll = Math.random() * totalWeight;
-
-    for (const entry of table) {
-      roll -= entry.weight;
-      if (roll <= 0) {
-        return BOSSES_DB[entry.bossId] || BOSSES_DB.raditz;
-      }
-    }
-    return BOSSES_DB.raditz;
+    return rollCandidateByRarity(entries, BOSSES_DB, "bossId", BOSSES_DB.raditz);
   }
 
   function rollRoomEventType(stage, roomNumber) {
@@ -477,13 +576,13 @@
         renderAllyRoomInteraction();
       }
     } else if (eventType === "boss") {
-      const bossTemplate = rollStageBoss(stage);
+      const bossTemplate = rollStageBoss(stage, roomNumber);
       const bossInstance = buildBossInstance(bossTemplate.id, bossTemplate.baseLevel || 1);
 
       exploreRun.roomResolved = false;
       badgeEl.className = "room-badge boss";
-      badgeEl.textContent = `👑 SALA DE CHEFE • SALA ${roomNumber}`;
-      titleEl.textContent = `Chefe: ${bossInstance.name} (LV ${bossInstance.level})`;
+      badgeEl.textContent = `👑 SALA DE CHEFE • TIER ${bossInstance.tier || 1} • SALA ${roomNumber}`;
+      titleEl.textContent = `Chefe Tier ${bossInstance.tier || 1}: ${bossInstance.name} (LV ${bossInstance.level})`;
       narrativeEl.textContent = getRoomDescriptionPlaceholder(stage, roomNumber, eventType, {
         bossName: bossInstance.name,
         bossLevel: bossInstance.level

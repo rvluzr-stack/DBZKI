@@ -115,12 +115,12 @@
     const hasKiControl = equippedTechIds.includes("ki_control");
     const hasKiSuppression = equippedTechIds.includes("ki_suppression");
 
-    const effectiveBp = baseStats.bp * mult;
-    const effectiveKi = baseStats.ki * mult;
-    const effectiveStamina = baseStats.stamina * mult;
+    const effectiveBp = Math.round(baseStats.bp * mult);
+    const effectiveKi = Math.round(baseStats.ki * mult);
+    const effectiveStamina = Math.round(baseStats.stamina * mult);
 
-    const hp = 100 * (1 + 0.01 * effectiveStamina);
-    const damage = 5 * (1 + 0.1 * effectiveBp);
+    const hp = Math.round(100 * (1 + 0.02 * effectiveStamina));
+    const damage = Math.round(5 * (1 + 0.1 * effectiveBp));
 
     let kiBar = 5 * (1 + effectiveKi);
     let staminaBar = 5 * (1 + effectiveStamina);
@@ -130,14 +130,21 @@
       staminaBar = staminaBar * 1.2;
     }
 
+    kiBar = Math.round(kiBar);
+    staminaBar = Math.round(staminaBar);
+
     const isTransformed = tf.id !== "base";
     const x = (isTransformed && tf.drainsKi) ? mult : 0;
     const y = (isTransformed && tf.drainsKi) ? (0.01 * effectiveBp) : 0;
-    let transformKiConsumption = x * y;
+    let rawTransformKi = x * y;
 
-    if (hasKiControl && transformKiConsumption > 0) {
-      transformKiConsumption = transformKiConsumption * 0.9;
+    if (hasKiControl && rawTransformKi > 0) {
+      rawTransformKi = rawTransformKi * 0.9;
     }
+
+    const transformKiConsumption = rawTransformKi > 0
+      ? Math.max(1, Math.round(rawTransformKi))
+      : 0;
 
     return {
       transformId: tf.id,
@@ -159,20 +166,21 @@
     };
   }
 
-  function formatNum(num, decimals = 2) {
+  function formatNum(num, decimals = 0) {
+    if (decimals === 0) return String(Math.round(Number(num) || 0));
     if (Number.isInteger(num)) return String(num);
     return Number(num.toFixed(decimals)).toString();
   }
 
   function renderDerivedHtml(derived) {
-    let kiSub = `Base 5 × (1 + ${formatNum(derived.effectiveKi, 2)})`;
+    let kiSub = `Base 5 × (1 + ${Math.round(derived.effectiveKi)})`;
     if (derived.hasKiSuppression) kiSub += ` • KI Suppression (-20%)`;
 
-    let stamSub = `Base 5 × (1 + ${formatNum(derived.effectiveStamina, 2)})`;
+    let stamSub = `Base 5 × (1 + ${Math.round(derived.effectiveStamina)})`;
     if (derived.hasKiSuppression) stamSub += ` • KI Suppression (+20%)`;
 
-    let drainMain = `${formatNum(derived.transformKiConsumption, 4)} KI/turno`;
-    let drainSub = `${derived.x} × ${formatNum(derived.y, 4)} • y = 0.01 × ${formatNum(derived.effectiveBp, 2)}`;
+    let drainMain = `${Math.round(derived.transformKiConsumption)} KI/turno`;
+    let drainSub = `${derived.x} × (0,01 × ${Math.round(derived.effectiveBp)} BP)`;
 
     if (derived.transformId !== "base" && !derived.drainsKi) {
       drainMain = `0 KI/turno (Sem dreno)`;
@@ -184,22 +192,22 @@
     return `
       <div class="derived-card">
         <span>HP Máximo</span>
-        <strong>${formatNum(derived.hp, 2)}</strong>
-        <small>Base 100 × (1 + 0.01 × ${formatNum(derived.effectiveStamina, 2)} Stamina)</small>
+        <strong>${Math.round(derived.hp)}</strong>
+        <small>Base 100 × (1 + 0,02 × ${Math.round(derived.effectiveStamina)} Stamina)</small>
       </div>
       <div class="derived-card">
         <span>Dano (Damage)</span>
-        <strong>${formatNum(derived.damage, 2)}</strong>
-        <small>Base 5 × (1 + 0.1 × ${formatNum(derived.effectiveBp, 2)})</small>
+        <strong>${Math.round(derived.damage)}</strong>
+        <small>Base 5 × (1 + 0,1 × ${Math.round(derived.effectiveBp)})</small>
       </div>
       <div class="derived-card">
         <span>Barra de KI</span>
-        <strong>${formatNum(derived.kiBar, 2)}</strong>
+        <strong>${Math.round(derived.kiBar)}</strong>
         <small>${kiSub}</small>
       </div>
       <div class="derived-card">
         <span>Barra de Stamina</span>
-        <strong>${formatNum(derived.staminaBar, 2)}</strong>
+        <strong>${Math.round(derived.staminaBar)}</strong>
         <small>${stamSub}</small>
       </div>
       <div class="derived-card wide">
@@ -279,6 +287,9 @@
   }
 
   function showScreen(id) {
+    if (id !== "view-explore-run" && typeof closePartySheetModal === "function") {
+      closePartySheetModal();
+    }
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(id).classList.add("active");
   }
@@ -428,12 +439,20 @@
     }
   }
 
+  function formatCompactXp(val) {
+    const n = Math.round(Number(val) || 0);
+    if (n >= 1000000) return `${Math.round(n / 100000) / 10}M`;
+    if (n >= 10000) return `${Math.round(n / 1000)}k`;
+    if (n >= 1000) return `${Math.round(n / 100) / 10}k`;
+    return String(n);
+  }
+
   function renderRaceXpChart() {
     const panel = document.getElementById("race-xp-chart-panel");
     if (!panel || panel.classList.contains("hidden")) return;
 
     const selectedRace = document.getElementById("char-race")?.value || DEFAULT_RACE;
-    const maxLevel = 20;
+    const maxLevel = 50;
     const levels = Array.from({ length: maxLevel }, (_, i) => i + 1);
     const raceNames = Object.keys(RACE_CONFIG);
 
@@ -451,11 +470,12 @@
     });
 
     const maxXp = Math.max(...series.flatMap(s => s.values), 100);
-    const yMax = Math.ceil(maxXp / 500) * 500;
+    // Usa escala logarítmica suave no gráfico para que LV 1..50 fiquem legíveis sem esmagar raças menores
+    const logMax = Math.log10(maxXp + 1);
 
     const svgW = 360;
-    const svgH = 180;
-    const padL = 40;
+    const svgH = 190;
+    const padL = 44;
     const padR = 12;
     const padT = 14;
     const padB = 26;
@@ -463,20 +483,24 @@
     const plotH = svgH - padT - padB;
 
     const xAt = lv => padL + ((lv - 1) / (maxLevel - 1)) * plotW;
-    const yAt = val => padT + plotH - (val / yMax) * plotH;
+    const yAt = val => {
+      const ratio = Math.log10(Math.max(0, val) + 1) / logMax;
+      return padT + plotH - ratio * plotH;
+    };
 
-    // Linhas de grade horizontais (0%, 25%, 50%, 75%, 100%)
-    const yTicks = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
-      const val = Math.round(yMax * ratio);
-      const y = yAt(val);
+    // Linhas de grade horizontais em escala legível até o teto do LV 50
+    const yTickRatios = [0, 0.25, 0.5, 0.75, 1];
+    const yTicks = yTickRatios.map(ratio => {
+      const val = Math.round(Math.pow(10, ratio * logMax) - 1);
+      const y = padT + plotH - ratio * plotH;
       return `
         <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-width="1" />
-        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#94a3b8" font-size="8.5" text-anchor="end">${val}</text>
+        <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" fill="#94a3b8" font-size="8" text-anchor="end">${formatCompactXp(val)}</text>
       `;
     }).join("");
 
     // Rótulos do eixo X + linha vertical de transição no LV 10
-    const xTickLevels = [1, 5, 10, 15, 20];
+    const xTickLevels = [1, 10, 20, 30, 40, 50];
     const xTicks = xTickLevels.map(lv => {
       const x = xAt(lv);
       return `<text x="${x.toFixed(1)}" y="${svgH - 8}" fill="${lv === 10 ? "#fbbf24" : "#94a3b8"}" font-size="8.5" font-weight="${lv === 10 ? "700" : "400"}" text-anchor="middle">LV ${lv}</text>`;
@@ -501,7 +525,7 @@
         .join(" ");
       const strokeW = isSelected ? 2.6 : 1.5;
       const opacity = isSelected ? 1 : 0.72;
-      const dots = [1, 10, 20].map(lv => {
+      const dots = [1, 10, 25, 50].map(lv => {
         const cx = xAt(lv).toFixed(1);
         const cy = yAt(s.values[lv - 1]).toFixed(1);
         const r = isSelected ? 3 : 2;
@@ -524,21 +548,22 @@
               ${s.shortName}
             </span>
           </td>
-          <td class="num">+${s.earlyPct}% / +${s.latePct}%</td>
-          <td class="num">${s.values[0]}</td>
-          <td class="num">${s.values[9]}</td>
-          <td class="num">${s.values[19]}</td>
+          <td class="num">+${s.earlyPct}%/+${s.latePct}%</td>
+          <td class="num">${formatCompactXp(s.values[0])}</td>
+          <td class="num">${formatCompactXp(s.values[9])}</td>
+          <td class="num">${formatCompactXp(s.values[24])}</td>
+          <td class="num">${formatCompactXp(s.values[49])}</td>
         </tr>
       `;
     }).join("");
 
     panel.innerHTML = `
       <div class="xp-chart-header">
-        <strong>📈 Progressão de XP por Raça (LV 1 → LV 20)</strong>
+        <strong>📈 Progressão de XP por Raça (LV 1 → LV 50)</strong>
         <button type="button" class="xp-chart-close" title="Fechar gráfico" onclick="toggleRaceXpChart()">✕</button>
       </div>
       <div class="xp-chart-svg-wrap">
-        <svg class="xp-chart-svg" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Gráfico comparativo de XP por raça do nível 1 ao 20">
+        <svg class="xp-chart-svg" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Gráfico comparativo de XP por raça do nível 1 ao 50">
           ${yTicks}
           ${lv10Guide}
           ${linesSvg}
@@ -546,16 +571,17 @@
         </svg>
       </div>
       <div class="xp-chart-note">
-        XP necessário para avançar de nível. A linha pontilhada marca o <strong>LV 10</strong>, onde o percentual de subida por nível aumenta em todas as raças.
+        XP necessário para avançar de nível (escala proporcional até o LV 50). A linha pontilhada marca o <strong>LV 10</strong>, onde o percentual de subida por nível aumenta em todas as raças.
       </div>
       <table class="xp-chart-table">
         <thead>
           <tr>
             <th>Raça</th>
-            <th class="num">≤10 / &gt;10</th>
+            <th class="num">≤10/&gt;10</th>
             <th class="num">LV 1</th>
             <th class="num">LV 10</th>
-            <th class="num">LV 20</th>
+            <th class="num">LV 25</th>
+            <th class="num">LV 50</th>
           </tr>
         </thead>
         <tbody>

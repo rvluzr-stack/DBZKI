@@ -8,11 +8,13 @@
 
     const freeSlots = exploreRun.inventory.filter(slot => slot === null).length;
 
+    const rarityBadge = item.rarity ? `${renderRarityBadgeHtml(item.rarity)} ` : "";
+
     if (!exploreRun.pendingItemSwapMode) {
       effectBox.className = "room-effect-box";
       effectBox.innerHTML = `
         <div class="item-drop-card">
-          <strong>🎒 ${item.name}</strong>
+          <strong>🎒 ${rarityBadge}${item.name}</strong>
           <p>${item.description}</p>
         </div>
         <div class="item-choice-actions">
@@ -39,7 +41,7 @@
     effectBox.className = "room-effect-box";
     effectBox.innerHTML = `
       <div class="item-drop-card">
-        <strong>⚠️ Inventário Cheio (3 / 3) — ${item.name}</strong>
+        <strong>⚠️ Inventário Cheio (3 / 3) — ${rarityBadge}${item.name}</strong>
         <p>Seu inventário está lotado. Escolha qual item existente você deseja jogar fora para abrir espaço, ou recuse este item.</p>
       </div>
       <div class="item-swap-list">

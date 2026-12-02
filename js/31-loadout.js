@@ -299,8 +299,8 @@
       let detailHtml = `<div class="slot-desc-box">Slot vazio. Escolha uma técnica inicial de <strong>${char.race}</strong> acima.</div>`;
       if (tech) {
         const finalKiCost = hasKiControl && tech.kiCost > 0
-          ? formatNum(tech.kiCost * 0.9, 1)
-          : tech.kiCost;
+          ? Math.round(tech.kiCost * 0.9)
+          : Math.round(tech.kiCost);
 
         const tags = [];
         if (tech.type === "passive") {
@@ -311,7 +311,7 @@
         }
 
         if (tech.damageMult > 0) {
-          const estDmg = formatNum(baseDerived.damage * tech.damageMult, 2);
+          const estDmg = Math.max(1, Math.round(baseDerived.damage * tech.damageMult));
           if (tech.hits) {
             tags.push(`<span class="skill-tag dmg">Dano: ${estDmg} × ${tech.hits} esferas (Base)</span>`);
           } else {

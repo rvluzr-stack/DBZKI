@@ -1,0 +1,76 @@
+# Criação de Personagem:
+
+## Identidade e Linhagem: 
+- Na cor da Aura, vamos adicionar duas outras cores; Rosa maligna (#d13066) e Verde lendário (#cdfc60). 
+- No gráfico de progressão, faça até o lv 50 para que o jogador tenha mais comparações.
+- Descrição: Limite a descrição para 500 caracteres.
+
+### Raça Saiyajin:
+- A quantidade de pontos iniciais vai subir de 10 para 12. Ao invés de 100 Xp para subir do lV 1 ao 2, mude para 50 XP. Mude 1 técnica a cada 5 LVs para a cada 10 LVs.
+- Cabelo: Para os Saiyajins, serão 4 cabelos.
+- Detalhes Faciais: Cicatriz no rosto, Barba e Cicatriz no olho.
+- A cada LV up, ao invés da raça receber +6 pontos para distribuir, mude para +8 pontos.
+
+### Raça Meio-Saiyajin:
+- A quantidade de pontos iniciais vai subir de 8 para 10. Ao invés de 80 Xp para subir do lV 1 ao 2, mude para 40 XP. Mude 1 técnica a cada 5 LVs para a cada 10 LVs.
+- Cabelo: Para os Meio-Saiyajins, serão 6 cabelos. Por serem Meio-Saiyajins, o jogador pode mudar a cor do cabelo também.
+- Detalhes Faciais: Cicatriz no rosto, Óculos/Visor, Cicatriz dupla.
+- A cada LV up, ao invés da raça receber +2 pontos para distribuir, mude para +4 pontos.
+
+### Raça Terráqueo/Humano:
+- A quantidade de pontos iniciais vai subir de 6 para 8. Ao invés de 60 Xp para subir do lV 1 ao 2, mude para 30 XP. Mude 1 técnica a cada 5 LVs para a cada 10 LVs.
+- Cabelo: Para os Terráqueos, serão 5 cabelos. Por serem Terráqueos, o jogador pode mudar a cor do cabelo também.
+- Detalhes Faciais: Cicatriz no rosto, Barba, Pontos na testa, Cor dos olhos.
+- A cada LV up, ao invés da raça receber +1 pontos para distribuir, mude para +2 pontos.
+
+### Raça Namekuseijin:
+- A quantidade de pontos iniciais vai subir de 10 para 12. Ao invés de 100 Xp para subir do lV 1 ao 2, mude para 50 XP. Mude 1 técnica a cada 5 LVs para a cada 10 LVs.
+- Detalhes Faciais: Marcas sábias, Cicatriz no olho, Cicatriz no rosto.
+- A cada LV up, ao invés da raça receber +8 pontos para distribuir, mude para +10 pontos.
+
+### Raça Arcosiano:
+- A quantidade de pontos iniciais vai subir de 10 para 12. Ao invés de 140 Xp para subir do lV 1 ao 2, mude para 70 XP. Mude 1 técnica a cada 5 LVs para a cada 10 LVs.
+- Chifres: Os Arcosianos terão um total de 4 chifres para customizar. 
+- A cada LV up, ao invés da raça receber +10 pontos para distribuir, mude para +12 pontos.
+
+## Distribuição de Status:
+- No Cálculo para HP Máximo, vamos mudar a fórmula de (Base 100 * (1 + 0,01 * Stamina)) para (Base 100 * (1 + 0,02 * Stamina)). Lembre que esse cálculo também deve afetar aliados, inimigos e chefes.
+- Em alguns cálculos, muitas vezes pode acontecer do resultado ser de números quebrados (Ex: 10,5), estes números devem ser arredondados. 
+
+# Técnicas, Transformações & Resumo:
+- Zenkai (Exclusiva para Saiyajins e Meio-Saiyajins): Técnica passiva; Se o personagem finaliza uma batalha vivo mas com HP abaixo de 10% do HP total; ele recebe +2 pontos para distribuir na ficha.
+
+## FICHA CONFIRMADA:
+
+## Slots de Técnicas:
+- Corte pela metade o consumo de KI de todas as técnicas que consumam KI. 
+- Death Beam causa um total de 1.0x de dano, mude para 1.1x.
+- Self Destruct: Cálculo ficou incorreto, o dano está igual à 70% do HP atual do usuário ao invés do HP total dele. Significa que, se o usuário estiver com pouco HP, o ataque causará um dano menor, não deve ser assim.
+
+## Slots de Transformações:
+- Adicione uma nova transformação para que eu possa fazer testes, o Super Saiyajin. Deixe já desbloqueada por enquanto para que eu possa testar. Multiplicador é de 50x. Transformação disponível para Saiyajins e Meio-Saiyajins.
+
+# Menu de Exploração:
+- No menu de exploração, como a intuição é ter mais fases no futuro, creio que seja ideal, no lugar das três fases que temos no momento, substituirmos pelas dificuldades Fácil, Médio e Difícil e, ao clicarmos em uma delas, abrir uma nova aba que mostre quais fases estão disponíveis nessas dificuldades.
+
+# Código:
+- Eu gostaria que você criasse um arquivo separado para customização dos Mestres, Inimigos, Aliados, Chefes e Itens, para que seja mais fácil para mim quando eu for mexer no código para criar isso sozinho. Por exemplo um template de como deve ser criado um personagem aliado (E para os demais também). Assim deixando as partes mais complexas para você e mais simples para mim. O mesmo para criação de novas fases.
+
+# Sala de Aliados:
+- Os aliados após subirem de LV, seus pontos de LV up são distribuídos aleatoriamente, agora que há um menu de ficha durante a exploração das fases, isso se faz desnecessário e agora o jogador deve manualmente distribuir os pontos de todos os membros da party.
+
+# Sala de Chefes:
+- Assim como os Aliados e Inimigos, chefes terão os mesmos tipos de raridade para definir qual deles aparecerá na sala de chefes. Como que em todas as fases é garantido ter um chefe a cada 10 salas, significa que sempre haverá um chefe para enfrentar, lembrando que devem também ser separados por fase, alguns chefes podem aparecer em algumas fases e não em outras. Como os chefes aparecem de 10 em 10 salas, vamos criar também uma categoria de Tiers, chefes Tier 1 só podem aparacer na 10° sala da fase, chefes de Tiers 2 só aparecem na 20° sala da fase e chefes de Tiers 3 aparecem da 30° sala e em diante. Raditz no caso seria então um chefe de Raridade N, Tier 1 e que por agora aparece em todas as fases disponíveis. 
+- Aproveitando que criamos as Tiers, vamos também criar ao menos mais dois chefes de testes para as outras Tiers. Tier 2 Será Nappa (LV 1, BP 40, Stamina 45, KI 30, xpReward 240, zeniReward 80, transformações Oozaru, técnicas Ki Blast, Energy Wave e Seed Plant).
+- Agora temos de definir essa técnica nova que Nappa possui, Seed Plant faz com que o usuário plante um número aleatório de sementes (1 ou 2), essas sementes geram Saibamens (LV 5) para lutarem ao lado do usuário, só nascem após 1 rodada. Custa 100 KI. 
+- Com a técnica Seed Plant, quando os Saibamens nascem, o código precisará recalcular pela Stamina os turnos de cada personagem em batalha.
+- Para Chefe Tier 3 faremos o Vegeta (LV 1, BP 55, Stamina 50, KI 70, xpReward 300, zeniReward 120, transformações Oozaru, técnicas Ki Barrage, Power Ball e Galick Gun). Técnica Galick Gun tem a mesma função do Energy Wave e Kamehameha mas causa 1.6x do dano. 
+
+# Sala de Itens:
+- Assim como chefes, aliados, inimigos e mestres, os itens também serão separados por suas raridades e fases que aparecem; não mudamos ainda, mas vamos colocar a Senzu Bean como raridade SR. Vamos também criar um item novo que pode aparecer nas salas de itens, este será outro consumível, será a Costela de Dinossauro (Recupera 20% de todos os status, HP, Barra de Stamina e Barra de KI), este será de raridade N, por agora aparecerá apenas na Fase Vasto Deserto da Terra.
+
+# Sala de Inimigos:
+- Vamos fazer também um novo inimigo, será o Dinossauro do Deserto, Raridade N, só aparece na fase Vasto Deserto da Terra (LV 1, BP 6, Stamina 5, KI 1, Não possui técnicas, Não possui transformações, xpReward 10, Não deixa Zeni, possui 30% de deixar o item Costela de Dinossauro ao ser derrotado, raça Animal).
+- A Raça Animal é uma raça nova, mas faça igual como está a Raça Monstro por agora.
+
+

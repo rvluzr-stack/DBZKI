@@ -72,8 +72,8 @@
         <!-- BOTÕES DINÂMICOS DE CUSTOMIZAÇÃO POR RAÇA -->
         <div id="visual-custom-container" class="visual-custom-container"></div>
 
-        <label class="field-label" for="char-bio">Descrição / História Curta</label>
-        <textarea id="char-bio" rows="3" maxlength="220" placeholder="Escreva uma breve história ou personalidade do seu personagem..." oninput="updatePreview()"></textarea>
+        <label class="field-label" for="char-bio">Descrição / História Curta (máx. 500 caracteres)</label>
+        <textarea id="char-bio" rows="3" maxlength="500" placeholder="Escreva uma breve história ou personalidade do seu personagem..." oninput="updatePreview()"></textarea>
       </div>
 
       <!-- COLUNA CENTRAL: STATUS, CÁLCULOS E RESUMO -->
@@ -271,7 +271,7 @@
     </div>
   </section>
 
-  <!-- MENU DE EXPLORAÇÃO: SELEÇÃO DE FASE POR DIFICULDADE -->
+  <!-- MENU DE EXPLORAÇÃO: SELEÇÃO DE DIFICULDADE -->
   <section id="view-explore-menu" class="screen">
     <div class="topbar">
       <button class="btn btn-ghost" onclick="backToLoadoutFromExploreMenu()">← Voltar à Ficha</button>
@@ -279,8 +279,23 @@
       <span class="lv-badge" id="explore-menu-char-badge">Guerreiro • LV 1</span>
     </div>
 
+    <div class="panel difficulty-menu-panel">
+      <h3>Escolha a Dificuldade</h3>
+      <p class="hint">Selecione uma dificuldade abaixo para abrir as fases disponíveis nesse nível de desafio.</p>
+      <div id="difficulty-cards-container" class="difficulty-grid"></div>
+    </div>
+  </section>
+
+  <!-- ABA DE FASES DA DIFICULDADE SELECIONADA -->
+  <section id="view-explore-stages" class="screen">
+    <div class="topbar">
+      <button class="btn btn-ghost" onclick="backToExploreDifficulties()">← Voltar às Dificuldades</button>
+      <h2 id="explore-stages-title">Fases — Dificuldade Fácil</h2>
+      <span class="lv-badge" id="explore-stages-char-badge">Guerreiro • LV 1</span>
+    </div>
+
     <div class="explore-menu-grid">
-      <!-- COLUNA ESQUERDA: LISTA DE FASES -->
+      <!-- COLUNA ESQUERDA: LISTA DE FASES DA DIFICULDADE -->
       <div class="panel">
         <h3>Fases Disponíveis</h3>
         <p class="hint">Selecione uma fase para visualizar a estrutura de salas e as chances de cada evento.</p>
@@ -337,9 +352,14 @@
           <h4>Equipe na Exploração (Party)</h4>
           <span id="run-zeni-badge" class="zeni-badge">🪙 0 Zeni</span>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="simulatePartyDrainForTest()">
-          Simular Dano / Gasto de KI & Stam (Teste)
-        </button>
+        <div class="run-party-actions">
+          <button type="button" id="btn-open-party-sheet" class="btn btn-secondary btn-sm party-sheet-trigger" onclick="openPartySheetModal()">
+            📋 Ficha da Party
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="simulatePartyDrainForTest()">
+            Simular Dano / Gasto de KI & Stam (Teste)
+          </button>
+        </div>
       </div>
       <div id="run-party-grid" class="party-hud-grid"></div>
     </div>
@@ -374,9 +394,25 @@
       </div>
     </div>
   </section>
+
+  <!-- MODAL: FICHA DA PARTY (EXPLORAÇÃO E BATALHA) -->
+  <div id="party-sheet-modal" class="party-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="party-sheet-title" onclick="onPartySheetBackdropClick(event)">
+    <div class="party-sheet-dialog" onclick="event.stopPropagation()">
+      <div class="party-sheet-header">
+        <div class="party-sheet-header-left">
+          <h3 id="party-sheet-title">📋 Ficha da Party</h3>
+          <span id="party-sheet-context-badge" class="pill">Exploração</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closePartySheetModal()">✕ Fechar</button>
+      </div>
+      <div id="party-sheet-tabs" class="party-sheet-tabs"></div>
+      <div id="party-sheet-content" class="party-sheet-content"></div>
+    </div>
+  </div>
 </div>
 
   <script src="js/00-config.js"></script>
+  <script src="js/05-custom-content.js"></script>
   <script src="js/10-data-world.js"></script>
   <script src="js/11-data-skills.js"></script>
   <script src="js/20-explore.js"></script>
@@ -385,6 +421,7 @@
   <script src="js/23-room-mentor.js"></script>
   <script src="js/24-inventory.js"></script>
   <script src="js/25-room-ally.js"></script>
+  <script src="js/26-party-sheet.js"></script>
   <script src="js/30-creation.js"></script>
   <script src="js/31-loadout.js"></script>
   <script src="js/90-boot.js"></script>
